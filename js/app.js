@@ -15,12 +15,13 @@ import { VortexRenderer, COLORMAPS } from './renderer.js';
 const canvas = document.getElementById('sim-canvas');
 const overlayCanvas = document.getElementById('overlay-canvas');
 const stageEl = document.getElementById('canvas-stage');
-const solver = new NavierStokesLBMSolver(440, 184);
+const isCompactScreen = window.innerWidth <= 820;
+const solver = new NavierStokesLBMSolver(isCompactScreen ? 280 : 440, isCompactScreen ? 136 : 184);
 const renderer = new VortexRenderer(canvas, overlayCanvas);
 
 const state = {
   running: true,
-  stepsPerFrame: 6,
+  stepsPerFrame: isCompactScreen ? 4 : 6,
   activePresetIdx: 0,
   tool: 'solid', // solid | erase | vortex | jet | dye
   shape: 'brush', // brush | line | circle | airfoil | ring | rect | star | diamond
@@ -49,8 +50,9 @@ window.__VORTEX_LBM__ = { solver, renderer, state, loadPreset };
 // ---------------------------------------------------------------------------
 function resizeDisplayCanvas() {
   const rect = stageEl.getBoundingClientRect();
-  const availW = Math.max(240, rect.width - 14);
-  const availH = Math.max(120, rect.height - 14);
+  const pad = window.innerWidth <= 820 ? 4 : 14;
+  const availW = Math.max(160, rect.width - pad);
+  const availH = Math.max(100, rect.height - pad);
   const gridAspect = solver.nx / solver.ny;
 
   let cssW = availW;
@@ -76,6 +78,9 @@ function resizeDisplayCanvas() {
 }
 
 window.addEventListener('resize', resizeDisplayCanvas);
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(resizeDisplayCanvas).observe(stageEl);
+}
 
 function clientToGrid(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
@@ -651,6 +656,11 @@ function tick(now) {
 // Init — pre-warm 420 steps so an iconic Kármán vortex wake is already rolling!
 // ---------------------------------------------------------------------------
 buildPresetList();
+if (isCompactScreen) {
+  document.getElementById('slider-spf').value = String(state.stepsPerFrame);
+  document.getElementById('val-spf').textContent = `${state.stepsPerFrame} steps/frame`;
+  document.getElementById('select-res').value = '280x136';
+}
 resizeDisplayCanvas();
 loadPreset(0, false);
 updateColorbar();
