@@ -21,11 +21,12 @@ export class NavierStokesLBMSolver {
     this.n = nx * ny;
 
     // Flow physics parameters
-    this.inletSpeed = 0.105;
+    this.inletSpeed = 0.115;
     this.viscosity = 0.0085;
     this.inletMode = 'uniform'; // 'uniform' | 'poiseuille' | 'jet' | 'shear' | 'cavity'
     this.wallMode = 'freeslip'; // 'freeslip' | 'noslip' | 'periodic'
     this.smokeMode = 'ribbons'; // 'ribbons' | 'center' | 'split' | 'rainbow' | 'off'
+    this.advectSmoke = false;   // disabled automatically in Pure Vorticity / Speed / Pressure modes for max FPS
     this.smagorinskyCs = 0.11;
 
     // Derived TRT parameters
@@ -571,22 +572,24 @@ export class NavierStokesLBMSolver {
         const c57P = 0.5 * (c5 + c7), c57M = 0.5 * (c5 - c7);
         const c68P = 0.5 * (c6 + c8), c68M = 0.5 * (c6 - c8);
 
-        // Fast-path Smagorinsky LES: skip square roots in calm laminar regions!
-        const n13 = 2.0 * (c13P - feq13P);
-        const n24 = 2.0 * (c24P - feq24P);
-        const n57 = 2.0 * (c57P - feq57P);
-        const n68 = 2.0 * (c68P - feq68P);
-        const qxx = n13 + n57 + n68;
-        const qyy = n24 + n57 + n68;
-        const qxy = n57 - n68;
-        const qNormSq = qxx * qxx + qyy * qyy + 2.0 * qxy * qxy;
-
+        // Fast-path Smagorinsky LES: only engage in high-speed / intense shear regions
+        // (TRT Lambda=1/4 is already rock-solid in calm laminar zones)
         let omP = baseOmP;
         let omM = baseOmM;
-        if (qNormSq > 1.5e-5) {
-          const tauEff = 0.5 * (baseTau + Math.sqrt(baseTau * baseTau + smagCoeff * Math.sqrt(qNormSq) * invRho));
-          omP = 1.0 / tauEff;
-          omM = 1.0 / (0.5 + 0.25 / Math.max(0.004, tauEff - 0.5));
+        if (u2 > 0.018 || baseTau < 0.522) {
+          const n13 = 2.0 * (c13P - feq13P);
+          const n24 = 2.0 * (c24P - feq24P);
+          const n57 = 2.0 * (c57P - feq57P);
+          const n68 = 2.0 * (c68P - feq68P);
+          const qxx = n13 + n57 + n68;
+          const qyy = n24 + n57 + n68;
+          const qxy = n57 - n68;
+          const qNormSq = qxx * qxx + qyy * qyy + 2.0 * qxy * qxy;
+          if (qNormSq > 2.0e-5) {
+            const tauEff = 0.5 * (baseTau + Math.sqrt(baseTau * baseTau + smagCoeff * Math.sqrt(qNormSq) * invRho));
+            omP = 1.0 / tauEff;
+            omM = 1.0 / (0.5 + 0.25 / Math.max(0.004, tauEff - 0.5));
+          }
         }
 
         // TRT collision
@@ -761,9 +764,8 @@ export class NavierStokesLBMSolver {
 
     this.stepCount++;
 
-    // Advect smoke every 3 LBM ticks via 2nd-order MacCormack (dt=3):
-    // 3x faster AND dramatically sharper curling ribbons with almost zero numerical blur!
-    if ((this.stepCount % 3) === 0) {
+    // Advect smoke only when a smoke display mode is active (0 ms overhead in Pure Vorticity!)
+    if (this.advectSmoke && (this.stepCount % 3) === 0) {
       this._advectDyeMacCormack(3.0);
     }
 

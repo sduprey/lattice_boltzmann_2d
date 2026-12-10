@@ -16,14 +16,14 @@ const canvas = document.getElementById('sim-canvas');
 const overlayCanvas = document.getElementById('overlay-canvas');
 const stageEl = document.getElementById('canvas-stage');
 const isCompactScreen = window.innerWidth <= 820;
-const solver = new NavierStokesLBMSolver(isCompactScreen ? 280 : 440, isCompactScreen ? 136 : 184);
+const solver = new NavierStokesLBMSolver(isCompactScreen ? 280 : 384, isCompactScreen ? 136 : 160);
 const renderer = new VortexRenderer(canvas, overlayCanvas);
 
 const state = {
   running: true,
-  stepsPerFrame: isCompactScreen ? 4 : 6,
+  stepsPerFrame: isCompactScreen ? 7 : 10,
   activePresetIdx: 0,
-  tool: 'solid', // solid | erase | vortex | jet | dye
+  tool: 'view', // view (safe locked default) | solid | erase | vortex | jet | dye
   shape: 'brush', // brush | line | circle | airfoil | ring | rect | star | diamond
   radius: 5.0,
   starPoints: 8,
@@ -114,6 +114,12 @@ function buildPresetList() {
   });
 }
 
+function syncSmokeAdvection() {
+  solver.advectSmoke =
+    solver.smokeMode !== 'off' &&
+    (renderer.fieldMode === 'vortex-smoke' || renderer.fieldMode === 'smoke');
+}
+
 function loadPreset(idx, prewarm = false) {
   state.activePresetIdx = ((idx % VORTEX_PRESETS.length) + VORTEX_PRESETS.length) % VORTEX_PRESETS.length;
   const preset = VORTEX_PRESETS[state.activePresetIdx];
@@ -123,6 +129,7 @@ function loadPreset(idx, prewarm = false) {
   solver.inletMode = preset.inletMode;
   solver.wallMode = preset.wallMode;
   solver.smokeMode = preset.smokeMode;
+  syncSmokeAdvection();
   solver.updatePhysicsParams();
 
   preset.build(solver);
@@ -132,8 +139,8 @@ function loadPreset(idx, prewarm = false) {
   state.liftHistory = [];
 
   if (prewarm) {
-    // Run ~180 quick steps so wake & initial smoke streamers are already flowing cleanly
-    for (let i = 0; i < 180; i++) solver.step();
+    // Run ~260 quick steps so vortices & wake are immediately flowing briskly
+    for (let i = 0; i < 260; i++) solver.step();
   }
 
   document.getElementById('active-preset-cat').textContent = preset.category;
@@ -199,6 +206,7 @@ function commitShape(x0, y0, x1, y1) {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
+  if (state.tool === 'view') return; // Canvas locked — clicks cannot alter computation
   canvas.setPointerCapture(e.pointerId);
   const [gx, gy] = clientToGrid(e.clientX, e.clientY);
   pointer.down = true;
@@ -231,7 +239,7 @@ canvas.addEventListener('pointermove', (e) => {
 
   updateProbeHUD(gx | 0, gy | 0);
 
-  if (!pointer.down) return;
+  if (!pointer.down || state.tool === 'view') return;
   if (state.tool === 'solid' || state.tool === 'erase') {
     if (state.shape === 'brush') {
       drawLine(solver, pointer.prevX, pointer.prevY, gx, gy, state.radius, state.tool === 'solid', state.symmetry);
@@ -245,6 +253,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (!pointer.down) return;
   const [gx, gy] = clientToGrid(e.clientX, e.clientY);
   pointer.down = false;
+  if (state.tool === 'view') return;
   if ((state.tool === 'solid' || state.tool === 'erase') && state.shape !== 'brush') {
     commitShape(pointer.startX, pointer.startY, gx, gy);
   }
@@ -425,6 +434,7 @@ document.getElementById('btn-next-preset').addEventListener('click', () => loadP
 
 function selectTool(tool) {
   state.tool = tool;
+  canvas.classList.toggle('interactive', tool !== 'view');
   document.querySelectorAll('.tool-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.tool === tool);
   });
@@ -524,6 +534,10 @@ document.getElementById('select-res').addEventListener('change', (e) => {
 document.querySelectorAll('#field-buttons .chip').forEach((btn) => {
   btn.addEventListener('click', () => {
     renderer.fieldMode = btn.dataset.field;
+    syncSmokeAdvection();
+    if (solver.advectSmoke) {
+      solver._injectInletDye();
+    }
     document.querySelectorAll('#field-buttons .chip').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     updateColorbar();
@@ -542,6 +556,7 @@ document.querySelectorAll('#colormap-buttons .cmap-btn').forEach((btn) => {
 document.querySelectorAll('#smoke-buttons .chip').forEach((btn) => {
   btn.addEventListener('click', () => {
     solver.smokeMode = btn.dataset.smoke;
+    syncSmokeAdvection();
     if (solver.smokeMode === 'off') {
       solver.dyeA.fill(0);
       solver.dyeB.fill(0);
@@ -586,6 +601,8 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 's' || e.key === 'S') {
     for (let i = 0; i < 10; i++) solver.step();
     if (renderer.showParticles) solver.advectParticles(2.2);
+  } else if (e.key === '0' || e.key === 'Escape') {
+    selectTool('view');
   } else if (e.key >= '1' && e.key <= '5') {
     const tools = ['solid', 'erase', 'vortex', 'jet', 'dye'];
     selectTool(tools[Number(e.key) - 1]);
@@ -665,7 +682,7 @@ resizeDisplayCanvas();
 loadPreset(0, false);
 updateColorbar();
 
-for (let i = 0; i < 420; i++) {
+for (let i = 0; i < 520; i++) {
   solver.step();
 }
 state.liftHistory.push(solver.liftForce);

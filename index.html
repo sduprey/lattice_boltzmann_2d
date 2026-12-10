@@ -100,8 +100,17 @@
         <!-- Bottom Tool Dock -->
         <div class="tool-dock" role="toolbar" aria-label="Geometry and vortex tools">
           <div class="dock-group">
+            <span class="dock-label">Mode</span>
+            <button class="tool-btn active" data-tool="view" title="Safe View & Probe Only — clicks cannot alter simulation (0 / Esc)">
+              <span class="dot dot-lock"></span> View Only
+            </button>
+          </div>
+
+          <div class="dock-divider"></div>
+
+          <div class="dock-group">
             <span class="dock-label">Obstacles</span>
-            <button class="tool-btn active" data-tool="solid" title="Draw Solid Obstacle (1)">
+            <button class="tool-btn" data-tool="solid" title="Draw Solid Obstacle (1)">
               <span class="dot dot-solid"></span> Solid Wall
             </button>
             <button class="tool-btn" data-tool="erase" title="Erase Solid / Carve Channel (2)">
@@ -259,16 +268,16 @@
             <div class="panel-section">
               <div class="control-row">
                 <label for="slider-spf">Simulation Speed</label>
-                <span id="val-spf" class="mono">6 steps/frame</span>
+                <span id="val-spf" class="mono">10 steps/frame</span>
               </div>
-              <input type="range" id="slider-spf" min="1" max="20" step="1" value="6" />
+              <input type="range" id="slider-spf" min="1" max="24" step="1" value="10" />
 
               <div class="control-row mt-sm">
                 <label for="select-res">Lattice Resolution</label>
                 <select id="select-res">
-                  <option value="280x136">280 × 136 (Mobile)</option>
-                  <option value="340x144">340 × 144 (Fast)</option>
-                  <option value="440x184" selected>440 × 184 (Crisp HD)</option>
+                  <option value="280x136">280 × 136 (Mobile / Turbo)</option>
+                  <option value="384x160" selected>384 × 160 (Crisp Fast)</option>
+                  <option value="440x184">440 × 184 (HD)</option>
                   <option value="540x224">540 × 224 (Ultra 4K)</option>
                 </select>
               </div>
@@ -352,7 +361,7 @@
         </div>
 
         <footer class="sidebar-footer">
-          <span class="muted small">Keys: <kbd>Space</kbd> Pause · <kbd>R</kbd> Reset · <kbd>1–5</kbd> Tools · <kbd>Ctrl+Z</kbd> Undo</span>
+          <span class="muted small">Keys: <kbd>Space</kbd> Pause · <kbd>R</kbd> Reset · <kbd>0</kbd> Lock · <kbd>1–5</kbd> Edit · <kbd>Ctrl+Z</kbd> Undo</span>
         </footer>
       </aside>
     </main>

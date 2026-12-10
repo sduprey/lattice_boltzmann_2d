@@ -280,6 +280,11 @@ html, body {
 
 #sim-canvas {
   display: block;
+  cursor: default;
+  touch-action: pan-y;
+}
+
+#sim-canvas.interactive {
   cursor: crosshair;
   touch-action: none;
 }
@@ -388,6 +393,7 @@ html, body {
   border-radius: 50%;
   display: inline-block;
 }
+.dot-lock { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); }
 .dot-solid { background: #cbd5e1; box-shadow: 0 0 6px rgba(203, 213, 225, 0.5); }
 .dot-erase { background: transparent; border: 1.5px dashed #f87171; }
 .dot-vortex { background: #fb923c; box-shadow: 0 0 8px #fb923c; }

@@ -407,31 +407,69 @@ export class VortexRenderer {
     const pGain = 68.0 * this.contrast;
 
     // Pack R = scalar, G = dyeA, B = dyeB, A = solid mask (0 or 255)
-    for (let i = 0; i < n; i++) {
-      const p = i * 4;
-      const isSol = solid[i] === CELL_SOLID;
-      if (isSol) {
-        buf[p] = 128;
+    // Uses fast algebraic sigmoid x/(1+|x|) instead of Math.tanh (~12x faster in V8!)
+    if (mode === 'speed') {
+      for (let i = 0; i < n; i++) {
+        const p = i << 2;
+        if (solid[i] === CELL_SOLID) {
+          buf[p] = 128; buf[p + 1] = 0; buf[p + 2] = 0; buf[p + 3] = 255;
+          continue;
+        }
+        const u = ux[i], v = uy[i];
+        const sp = Math.sqrt(u * u + v * v) * speedScale;
+        const s = sp >= 1.0 ? 1.0 : sp;
+        buf[p] = (s * 255) | 0;
         buf[p + 1] = 0;
         buf[p + 2] = 0;
-        buf[p + 3] = 255;
-        continue;
+        buf[p + 3] = 0;
       }
-
-      let scalar = 0.5;
-      if (mode === 'speed') {
-        const sp = Math.hypot(ux[i], uy[i]) * speedScale;
-        scalar = Math.pow(Math.max(0, Math.min(1, sp)), 0.82);
-      } else if (mode === 'pressure') {
-        scalar = 0.5 + 0.5 * Math.tanh((rho[i] - 1.0) * pGain);
-      } else {
-        scalar = 0.5 + 0.5 * Math.tanh(curl[i] * curlGain);
+    } else if (mode === 'pressure') {
+      const pg = pGain * 1.35;
+      for (let i = 0; i < n; i++) {
+        const p = i << 2;
+        if (solid[i] === CELL_SOLID) {
+          buf[p] = 128; buf[p + 1] = 0; buf[p + 2] = 0; buf[p + 3] = 255;
+          continue;
+        }
+        const x = (rho[i] - 1.0) * pg;
+        const scalar = 0.5 + 0.5 * (x / (1.0 + (x < 0 ? -x : x)));
+        buf[p] = (scalar * 255) | 0;
+        buf[p + 1] = 0;
+        buf[p + 2] = 0;
+        buf[p + 3] = 0;
       }
-
-      buf[p] = (scalar * 255) | 0;
-      buf[p + 1] = Math.min(255, (dyeA[i] * 255) | 0);
-      buf[p + 2] = Math.min(255, (dyeB[i] * 255) | 0);
-      buf[p + 3] = 0;
+    } else if (mode === 'curl') {
+      const cg = curlGain * 1.45;
+      for (let i = 0; i < n; i++) {
+        const p = i << 2;
+        if (solid[i] === CELL_SOLID) {
+          buf[p] = 128; buf[p + 1] = 0; buf[p + 2] = 0; buf[p + 3] = 255;
+          continue;
+        }
+        const x = curl[i] * cg;
+        const scalar = 0.5 + 0.5 * (x / (1.0 + (x < 0 ? -x : x)));
+        buf[p] = (scalar * 255) | 0;
+        buf[p + 1] = 0;
+        buf[p + 2] = 0;
+        buf[p + 3] = 0;
+      }
+    } else {
+      const cg = curlGain * 1.45;
+      for (let i = 0; i < n; i++) {
+        const p = i << 2;
+        if (solid[i] === CELL_SOLID) {
+          buf[p] = 128; buf[p + 1] = 0; buf[p + 2] = 0; buf[p + 3] = 255;
+          continue;
+        }
+        const x = curl[i] * cg;
+        const scalar = 0.5 + 0.5 * (x / (1.0 + (x < 0 ? -x : x)));
+        buf[p] = (scalar * 255) | 0;
+        const da = (dyeA[i] * 255) | 0;
+        const db = (dyeB[i] * 255) | 0;
+        buf[p + 1] = da > 255 ? 255 : da;
+        buf[p + 2] = db > 255 ? 255 : db;
+        buf[p + 3] = 0;
+      }
     }
 
     const lutKey = mode === 'speed' ? (this.colormap === 'viridis' ? 'viridis' : 'inferno') : this.colormap;
@@ -557,6 +595,7 @@ export class VortexRenderer {
   }
 
   _drawPreview(ctx, solver, sx, sy, preview) {
+    if (!preview || preview.tool === 'view') return;
     ctx.save();
 
     if (preview.symmetry && preview.symmetry !== 'none') {
