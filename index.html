@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VortexLBM 2D — Navier–Stokes Lattice Boltzmann Wind Tunnel</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2306b6d4'/%3E%3Cstop offset='0.5' stop-color='%231e1b4b'/%3E%3Cstop offset='1' stop-color='%23f97316'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='url(%23g)'/%3E%3Crect x='9' y='10' width='3' height='12' rx='1.5' fill='%23fff'/%3E%3Crect x='14.5' y='7' width='3' height='18' rx='1.5' fill='%2367e8f9'/%3E%3Crect x='20' y='10' width='3' height='12' rx='1.5' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / Telemetry Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <div>
+          <h1>VortexLBM <span class="badge">2D</span></h1>
+          <p class="subtitle">D2Q9 Navier–Stokes TRT+LES Lattice Boltzmann Wind Tunnel</p>
+        </div>
+      </div>
+
+      <div class="playback-bar">
+        <button id="btn-play" class="btn btn-primary" title="Play / Pause (Space)">
+          <span id="play-icon">❚❚</span> <span id="play-label">Pause</span>
+        </button>
+        <button id="btn-step" class="btn" title="Advance 10 LBM steps (S)">Step</button>
+        <button id="btn-reset-flow" class="btn" title="Reset flow keeping geometry (R)">Reset Flow</button>
+        <button id="btn-undo" class="btn" title="Undo geometry edit (Ctrl+Z)">Undo</button>
+        <button id="btn-snapshot" class="btn" title="Save PNG Snapshot">Snapshot</button>
+      </div>
+
+      <div class="telemetry-strip">
+        <div class="metric accent-cold">
+          <span class="metric-label">Re</span>
+          <span id="stat-re" class="metric-value">275</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Drag</span>
+          <span id="stat-drag" class="metric-value">0.00</span>
+        </div>
+        <div class="metric accent-warm">
+          <span class="metric-label">Lift</span>
+          <span id="stat-lift" class="metric-value">0.00</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Ma<sub>max</sub></span>
+          <span id="stat-ma" class="metric-value">0.000</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Steps</span>
+          <span id="stat-steps" class="metric-value">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">FPS</span>
+          <span id="stat-fps" class="metric-value">60</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Viewport Stage -->
+      <section class="stage-column">
+        <div class="preset-banner">
+          <div class="preset-banner-info">
+            <span id="active-preset-cat" class="pill">Classic</span>
+            <strong id="active-preset-name">Kármán Vortex Street</strong>
+            <span id="active-preset-desc" class="muted">Circular cylinder in uniform flow shedding textbook alternating vortices across the wind tunnel.</span>
+          </div>
+          <div class="preset-nav">
+            <button id="btn-prev-preset" class="btn btn-sm" title="Previous geometry">◀</button>
+            <button id="btn-next-preset" class="btn btn-sm" title="Next geometry">▶</button>
+          </div>
+        </div>
+
+        <div class="canvas-stage" id="canvas-stage">
+          <div class="canvas-wrap" id="canvas-wrap">
+            <canvas id="sim-canvas"></canvas>
+            <canvas id="overlay-canvas"></canvas>
+          </div>
+
+          <!-- Floating Hover Inspector -->
+          <div class="hud-inspector" id="hud-inspector">
+            <span id="probe-coords">Hover to probe flow</span>
+            <span id="probe-vel"></span>
+            <span id="probe-curl"></span>
+            <span id="probe-rho"></span>
+          </div>
+
+          <!-- Floating Colorbar -->
+          <div class="hud-colorbar" id="hud-colorbar">
+            <span id="cb-min">CCW (-ω)</span>
+            <canvas id="colorbar-canvas" width="140" height="10"></canvas>
+            <span id="cb-max">CW (+ω)</span>
+          </div>
+        </div>
+
+        <!-- Bottom Tool Dock -->
+        <div class="tool-dock" role="toolbar" aria-label="Geometry and vortex tools">
+          <div class="dock-group">
+            <span class="dock-label">Obstacles</span>
+            <button class="tool-btn active" data-tool="solid" title="Draw Solid Obstacle (1)">
+              <span class="dot dot-solid"></span> Solid Wall
+            </button>
+            <button class="tool-btn" data-tool="erase" title="Erase Solid / Carve Channel (2)">
+              <span class="dot dot-erase"></span> Eraser
+            </button>
+          </div>
+
+          <div class="dock-divider"></div>
+
+          <div class="dock-group">
+            <span class="dock-label">Live Fluid</span>
+            <button class="tool-btn" data-tool="vortex" title="Inject Spinning Vortex (3)">
+              <span class="dot dot-vortex"></span> Spawn Vortex
+            </button>
+            <button class="tool-btn" data-tool="jet" title="Push Velocity Jet (4)">
+              <span class="dot dot-jet"></span> Jet Push
+            </button>
+            <button class="tool-btn" data-tool="dye" title="Spray Smoke Dye (5)">
+              <span class="dot dot-dye"></span> Spray Smoke
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Control Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="geometries">Geometries</button>
+          <button class="tab-btn" data-tab="studio">Draw Studio</button>
+          <button class="tab-btn" data-tab="physics">Flow Physics</button>
+          <button class="tab-btn" data-tab="visuals">Visuals</button>
+        </div>
+
+        <div class="sidebar-body">
+          <!-- TAB 1: GEOMETRY PRESETS -->
+          <div class="tab-panel active" id="tab-geometries">
+            <div class="panel-section">
+              <div class="section-header">
+                <h3>Wind-Tunnel Geometries</h3>
+                <span class="muted small">11 scenes</span>
+              </div>
+              <div id="preset-grid" class="preset-grid"></div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-header">
+                <h3>Vortex Shedding Lift(t)</h3>
+                <span id="spark-label" class="muted small">Oscillating wake</span>
+              </div>
+              <canvas id="sparkline-canvas" class="sparkline" width="290" height="74"></canvas>
+            </div>
+          </div>
+
+          <!-- TAB 2: DRAW STUDIO -->
+          <div class="tab-panel" id="tab-studio">
+            <div class="panel-section">
+              <h3>Obstacle Shape Stamp</h3>
+              <div class="chip-grid" id="shape-buttons">
+                <button class="chip active" data-shape="brush">Freehand</button>
+                <button class="chip" data-shape="line">Wall Line</button>
+                <button class="chip" data-shape="circle">Cylinder</button>
+                <button class="chip" data-shape="airfoil">Airfoil Wing</button>
+                <button class="chip" data-shape="ring">Hollow Ring</button>
+                <button class="chip" data-shape="rect">Box</button>
+                <button class="chip" data-shape="star">Star / Gear</button>
+                <button class="chip" data-shape="diamond">Diamond</button>
+              </div>
+              <p class="muted small mt-xs">Tip: Drag with <strong>Airfoil Wing</strong> to set chord length &amp; angle of attack live.</p>
+            </div>
+
+            <div class="panel-section">
+              <div class="control-row">
+                <label for="slider-radius">Brush / Wall Thickness</label>
+                <span id="val-radius" class="mono">5 px</span>
+              </div>
+              <input type="range" id="slider-radius" min="1.5" max="18" step="0.5" value="5" />
+
+              <div class="control-row mt-sm">
+                <label for="slider-star-pts">Star / Gear Points</label>
+                <span id="val-star-pts" class="mono">8</span>
+              </div>
+              <input type="range" id="slider-star-pts" min="3" max="14" step="1" value="8" />
+            </div>
+
+            <div class="panel-section">
+              <h3>Mirror Symmetry</h3>
+              <div class="chip-grid cols-4" id="symmetry-buttons">
+                <button class="chip active" data-sym="none">Off</button>
+                <button class="chip" data-sym="y">Top↕Bot</button>
+                <button class="chip" data-sym="x">Left↔Right</button>
+                <button class="chip" data-sym="xy">4-Way</button>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <h3>Quick Actions</h3>
+              <div class="action-row">
+                <button id="btn-clear-obstacles" class="btn btn-sm">Clear Obstacles</button>
+                <button id="btn-random-cylinders" class="btn btn-sm">+ Random Cylinders</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: FLOW PHYSICS -->
+          <div class="tab-panel" id="tab-physics">
+            <div class="panel-section">
+              <div class="control-row">
+                <label for="slider-speed-in">Wind Speed (U₀)</label>
+                <span id="val-u0" class="mono">0.105</span>
+              </div>
+              <input type="range" id="slider-speed-in" min="0.02" max="0.145" step="0.005" value="0.105" />
+
+              <div class="control-row mt-sm">
+                <label for="slider-visc">Viscosity (ν)</label>
+                <span id="val-visc" class="mono">0.0100</span>
+              </div>
+              <input type="range" id="slider-visc" min="-2.6" max="-1.1" step="0.02" value="-2.00" />
+
+              <div class="regime-bar">
+                <span id="re-regime" class="pill pill-warm">Kármán Vortex Street</span>
+                <span id="val-re-side" class="mono small">Re ≈ 275</span>
+              </div>
+
+              <div class="chip-grid cols-3 mt-sm">
+                <button class="chip re-preset" data-visc="0.045">Laminar</button>
+                <button class="chip re-preset active" data-visc="0.010">Kármán</button>
+                <button class="chip re-preset" data-visc="0.0042">Turbulent</button>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <h3>Tunnel Boundaries</h3>
+              <div class="border-grid">
+                <label>
+                  <span>Inlet Profile</span>
+                  <select id="select-inlet">
+                    <option value="uniform" selected>Uniform Wind Tunnel</option>
+                    <option value="poiseuille">Poiseuille Channel</option>
+                    <option value="jet">Central Jet (K–H)</option>
+                    <option value="shear">Shear Layer (K–H)</option>
+                    <option value="cavity">Lid-Driven Cavity</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Top &amp; Bottom Walls</span>
+                  <select id="select-walls">
+                    <option value="freeslip" selected>Open Free-Slip</option>
+                    <option value="noslip">No-Slip Duct Walls</option>
+                    <option value="periodic">Periodic Wrap</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <div class="control-row">
+                <label for="slider-spf">Simulation Speed</label>
+                <span id="val-spf" class="mono">6 steps/frame</span>
+              </div>
+              <input type="range" id="slider-spf" min="1" max="20" step="1" value="6" />
+
+              <div class="control-row mt-sm">
+                <label for="select-res">Lattice Resolution</label>
+                <select id="select-res">
+                  <option value="340x144">340 × 144 (Fast)</option>
+                  <option value="440x184" selected>440 × 184 (Crisp HD)</option>
+                  <option value="540x224">540 × 224 (Ultra 4K)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: VISUALIZATION -->
+          <div class="tab-panel" id="tab-visuals">
+            <div class="panel-section">
+              <h3>Rendered Field</h3>
+              <div class="chip-grid cols-2" id="field-buttons">
+                <button class="chip active" data-field="vortex-smoke">Vorticity + Smoke</button>
+                <button class="chip" data-field="curl">Pure Vorticity ω</button>
+                <button class="chip" data-field="smoke">Laser Smoke</button>
+                <button class="chip" data-field="speed">Speed |u|</button>
+                <button class="chip" data-field="pressure">Pressure Δρ</button>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <h3>Colormap</h3>
+              <div class="colormap-grid" id="colormap-buttons">
+                <button class="cmap-btn active" data-cmap="cyan-amber">
+                  <span class="swatch swatch-cyan-amber"></span>
+                  <span>Cyan–Amber</span>
+                </button>
+                <button class="cmap-btn" data-cmap="neon-prism">
+                  <span class="swatch swatch-neon-prism"></span>
+                  <span>Neon Prism</span>
+                </button>
+                <button class="cmap-btn" data-cmap="cfd-rdbu">
+                  <span class="swatch swatch-cfd-rdbu"></span>
+                  <span>CFD Red–Blue</span>
+                </button>
+                <button class="cmap-btn" data-cmap="inferno">
+                  <span class="swatch swatch-inferno"></span>
+                  <span>Inferno</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <h3>Smoke Rake Pattern</h3>
+              <div class="chip-grid cols-3" id="smoke-buttons">
+                <button class="chip active" data-smoke="ribbons">7 Ribbons</button>
+                <button class="chip" data-smoke="center">Center Jet</button>
+                <button class="chip" data-smoke="split">Split Mix</button>
+                <button class="chip" data-smoke="rainbow">Rainbow</button>
+                <button class="chip" data-smoke="off">Off</button>
+              </div>
+
+              <div class="control-row mt-sm">
+                <label for="slider-contrast">Vortex Contrast</label>
+                <span id="val-contrast" class="mono">1.45×</span>
+              </div>
+              <input type="range" id="slider-contrast" min="0.5" max="3.0" step="0.05" value="1.45" />
+
+              <div class="control-row mt-sm">
+                <label for="slider-sharpness">Edge Crispness</label>
+                <span id="val-sharpness" class="mono">0.95</span>
+              </div>
+              <input type="range" id="slider-sharpness" min="0.0" max="1.6" step="0.05" value="0.95" />
+            </div>
+
+            <div class="panel-section">
+              <h3>Flow Overlays</h3>
+              <label class="toggle-row">
+                <span>Tracer Particle Streaks</span>
+                <input type="checkbox" id="toggle-particles" />
+              </label>
+              <label class="toggle-row">
+                <span>Velocity Vector Arrows</span>
+                <input type="checkbox" id="toggle-vectors" />
+              </label>
+              <label class="toggle-row">
+                <span>Bicubic Catmull-Rom Filter</span>
+                <input type="checkbox" id="toggle-smooth" checked />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <footer class="sidebar-footer">
+          <span class="muted small">Keys: <kbd>Space</kbd> Pause · <kbd>R</kbd> Reset · <kbd>1–5</kbd> Tools · <kbd>Ctrl+Z</kbd> Undo</span>
+        </footer>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
