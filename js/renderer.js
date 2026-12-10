@@ -216,7 +216,7 @@ export class VortexRenderer {
     this.oCtx = overlayCanvas.getContext('2d');
 
     // Display settings
-    this.fieldMode = 'vortex-smoke'; // vortex-smoke | curl | smoke | speed | pressure
+    this.fieldMode = 'curl'; // vortex-smoke | curl | smoke | speed | pressure
     this.colormap = 'cyan-amber';
     this.contrast = 1.45;
     this.sharpness = 0.95;
