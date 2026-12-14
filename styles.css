@@ -275,6 +275,15 @@ html, body {
   border-radius: var(--radius-md);
   overflow: hidden;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  transition: background 0.2s ease;
+}
+
+.canvas-stage.plate-white {
+  background: #ffffff;
+}
+
+.canvas-stage.plate-parchment {
+  background: #f3efe6;
 }
 
 .canvas-wrap {
@@ -778,6 +787,10 @@ select {
   border-radius: 3px;
 }
 
+.swatch-ink-white {
+  background: linear-gradient(90deg, #60666e, #9ca2aa, #ffffff, #ffffff, #4a4e54, #060709);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
 .swatch-jade-ochre {
   background: linear-gradient(90deg, #d6fce8, #1ac68a, #0d6658, #070a0b, #b2481c, #eeae30, #fef9d4);
 }
@@ -786,9 +799,6 @@ select {
 }
 .swatch-plum-citrine {
   background: linear-gradient(90deg, #ede9fe, #935ef6, #4a2288, #09090e, #769422, #c4e84a, #fafeda);
-}
-.swatch-silver-mercury {
-  background: linear-gradient(90deg, #f4f7fa, #8e9eae, #080a0d, #a4b0bc, #fcfdff);
 }
 
 .toggle-row {

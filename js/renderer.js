@@ -23,6 +23,18 @@ function buildLUT(stops) {
 }
 
 export const COLORMAPS = {
+  // Default: Spotless Pure White background -> Graphite Grey (-ω) vs Jet Black (+ω) ink vortices
+  'ink-white': buildLUT([
+    [0.0, 96, 102, 110],
+    [0.14, 128, 134, 142],
+    [0.30, 182, 186, 192],
+    [0.44, 255, 255, 255],
+    [0.50, 255, 255, 255],
+    [0.56, 255, 255, 255],
+    [0.70, 145, 149, 155],
+    [0.86, 42, 45, 50],
+    [1.0, 6, 7, 9]
+  ]),
   // Signature Editorial Palette: Malachite Jade (-ω) vs Saffron Ochre (+ω) on mineral obsidian
   'jade-ochre': buildLUT([
     [0.0, 214, 252, 232],
@@ -57,17 +69,15 @@ export const COLORMAPS = {
     [0.86, 196, 232, 74],
     [1.0, 250, 254, 218]
   ]),
-  // Silver-Gelatin Wind-Tunnel Photography (Van Dyke inspired monochrome)
-  'silver-mercury': buildLUT([
-    [0.0, 244, 247, 250],
-    [0.20, 142, 158, 174],
-    [0.42, 34, 40, 48],
-    [0.50, 8, 10, 13],
-    [0.58, 42, 46, 52],
-    [0.80, 164, 176, 188],
-    [1.0, 252, 253, 255]
+  // Sequential palette for Velocity Speed |u| (light grayscale ink for ink-white)
+  'ink-speed': buildLUT([
+    [0.0, 255, 255, 255],
+    [0.28, 206, 210, 216],
+    [0.56, 122, 128, 136],
+    [0.82, 46, 50, 56],
+    [1.0, 10, 11, 13]
   ]),
-  // Sequential palette for Velocity Speed |u|
+  // Sequential palette for Velocity Speed |u| (dark themes)
   copper: buildLUT([
     [0.0, 8, 10, 12],
     [0.22, 28, 46, 54],
@@ -160,26 +170,34 @@ void main() {
   // Fluid color mapping
   vec3 fluidCol;
   if (uMode == 2) {
-    // Laser-sheet wind-tunnel smoke mode: saffron-gold & malachite filaments
-    float a = pow(clamp(dyeA * 1.18, 0.0, 1.0), 0.82);
-    float b = pow(clamp(dyeB * 1.18, 0.0, 1.0), 0.82);
+    // Wind-tunnel smoke mode: India ink on white paper for light themes, glowing filaments on dark
+    float a = pow(clamp(dyeA * 1.18, 0.0, 1.0), 0.85);
+    float b = pow(clamp(dyeB * 1.18, 0.0, 1.0), 0.85);
     float curlMag = abs(scalar - 0.5) * 2.0;
-    vec3 baseBg = vec3(0.024, 0.034, 0.036);
-    vec3 colA = vec3(0.94, 0.68, 0.18);
-    vec3 colB = vec3(0.11, 0.78, 0.56);
-    vec3 coreHighlight = vec3(1.0, 0.98, 0.90) * pow(max(a, b), 2.4) * 0.24;
-    fluidCol = baseBg + colA * a + colB * b + coreHighlight + vec3(0.05, 0.09, 0.08) * curlMag;
+    if (uIsLightBg == 1) {
+      float ink = clamp(a * 0.88 + b * 0.56 + curlMag * 0.22, 0.0, 1.0);
+      fluidCol = mix(vec3(1.0), vec3(0.05, 0.06, 0.07), ink);
+    } else {
+      vec3 baseBg = vec3(0.024, 0.034, 0.036);
+      vec3 colA = vec3(0.94, 0.68, 0.18);
+      vec3 colB = vec3(0.11, 0.78, 0.56);
+      vec3 coreHighlight = vec3(1.0, 0.98, 0.90) * pow(max(a, b), 2.4) * 0.24;
+      fluidCol = baseBg + colA * a + colB * b + coreHighlight + vec3(0.05, 0.09, 0.08) * curlMag;
+    }
   } else {
     fluidCol = texture(uLut, vec2(scalar, 0.5)).rgb;
 
-    // Subtle crisp relief along strong vorticity gradients so spiral layers pop in 3D
+    // Subtle crisp relief along strong vorticity gradients so spiral layers pop
     if (uMode == 0 || uMode == 1) {
       float gx = texture(uField, vUv + vec2(stepPx.x, 0.0)).r - texture(uField, vUv - vec2(stepPx.x, 0.0)).r;
       float gy = texture(uField, vUv + vec2(0.0, stepPx.y)).r - texture(uField, vUv - vec2(0.0, stepPx.y)).r;
       float grad = length(vec2(gx, gy));
-      float relief = clamp((gx - gy) * 0.45 + grad * 0.28, -0.15, 0.25) * uSharpness;
       if (uIsLightBg == 0) {
+        float relief = clamp((gx - gy) * 0.45 + grad * 0.28, -0.15, 0.25) * uSharpness;
         fluidCol = clamp(fluidCol * (1.0 + relief * 0.85) + vec3(grad * 0.08 * uSharpness), 0.0, 1.0);
+      } else {
+        // Subtle dark ink-edge crispness on white paper
+        fluidCol = clamp(fluidCol - vec3(grad * 0.14 * uSharpness), 0.0, 1.0);
       }
     }
 
@@ -188,8 +206,8 @@ void main() {
       float a = pow(clamp(dyeA, 0.0, 1.0), 1.15);
       float b = pow(clamp(dyeB, 0.0, 1.0), 1.15);
       if (uIsLightBg == 1) {
-        float sInk = clamp((a + b) * 0.42, 0.0, 0.65);
-        fluidCol = mix(fluidCol, vec3(0.10, 0.14, 0.18), sInk * 0.48);
+        float sInk = clamp(a * 0.52 + b * 0.32, 0.0, 0.75);
+        fluidCol = mix(fluidCol, vec3(0.07, 0.08, 0.10), sInk);
       } else {
         fluidCol += vec3(0.36, 0.28, 0.10) * a + vec3(0.06, 0.32, 0.24) * b;
       }
@@ -201,12 +219,12 @@ void main() {
   float solidAlpha = smoothstep(0.48 - fw, 0.48 + fw, solidField);
   if (solidAlpha > 0.001) {
     vec2 px = gl_FragCoord.xy;
-    float grain = (mod(floor(px.x + px.y), 4.0) < 1.0) ? 0.022 : 0.0;
+    float grain = (mod(floor(px.x + px.y), 4.0) < 1.0) ? 0.025 : 0.0;
     vec3 solidBody = (uIsLightBg == 1)
-      ? vec3(0.16, 0.17, 0.19) + vec3(grain)
+      ? vec3(0.11, 0.12, 0.13) + vec3(grain)
       : vec3(0.11, 0.13, 0.13) + vec3(grain);
     float rim = smoothstep(0.45, 0.56, solidField) * (1.0 - smoothstep(0.60, 0.84, solidField));
-    vec3 rimCol = (uIsLightBg == 1) ? vec3(0.05, 0.06, 0.08) : vec3(0.84, 0.88, 0.82);
+    vec3 rimCol = (uIsLightBg == 1) ? vec3(0.02, 0.02, 0.03) : vec3(0.84, 0.88, 0.82);
     vec3 solidCol = mix(solidBody, rimCol, rim * 0.90);
     fluidCol = mix(fluidCol, solidCol, solidAlpha);
   }
@@ -222,7 +240,7 @@ export class VortexRenderer {
 
     // Display settings
     this.fieldMode = 'curl'; // vortex-smoke | curl | smoke | speed | pressure
-    this.colormap = 'jade-ochre';
+    this.colormap = 'ink-white';
     this.contrast = 1.45;
     this.sharpness = 0.95;
     this.showParticles = false;
@@ -328,10 +346,14 @@ export class VortexRenderer {
     gl.uniform1i(this.uLut, 1);
   }
 
+  isLightColormap() {
+    return this.colormap === 'ink-white' || this.colormap === 'archival-ink';
+  }
+
   _uploadLUTIfNeeded(lutKey) {
     if (this.activeLutKey === lutKey) return;
     this.activeLutKey = lutKey;
-    const lut = COLORMAPS[lutKey] || COLORMAPS['jade-ochre'];
+    const lut = COLORMAPS[lutKey] || COLORMAPS['ink-white'];
     for (let i = 0; i < 256; i++) {
       this.lutRGBA[i * 4] = lut[i * 3];
       this.lutRGBA[i * 4 + 1] = lut[i * 3 + 1];
@@ -485,7 +507,7 @@ export class VortexRenderer {
       }
     }
 
-    const lutKey = mode === 'speed' ? 'copper' : this.colormap;
+    const lutKey = mode === 'speed' ? (this.isLightColormap() ? 'ink-speed' : 'copper') : this.colormap;
     this._uploadLUTIfNeeded(lutKey);
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -506,7 +528,7 @@ export class VortexRenderer {
 
     gl.uniform2f(this.uGridSize, nx, ny);
     gl.uniform1i(this.uMode, modeId);
-    gl.uniform1i(this.uIsLightBg, this.colormap === 'archival-ink' ? 1 : 0);
+    gl.uniform1i(this.uIsLightBg, this.isLightColormap() ? 1 : 0);
     gl.uniform1f(this.uSharpness, this.sharpness);
     gl.uniform1i(this.uBicubic, this.smoothUpscale ? 1 : 0);
 
@@ -517,7 +539,7 @@ export class VortexRenderer {
     // Fallback if WebGL2 is unavailable
     const nx = solver.nx, ny = solver.ny;
     const data = this.imgData.data;
-    const lut = COLORMAPS[this.colormap] || COLORMAPS['jade-ochre'];
+    const lut = COLORMAPS[this.colormap] || COLORMAPS['ink-white'];
     const curlGain = 36.0 * this.contrast;
 
     for (let i = 0; i < nx * ny; i++) {
@@ -548,8 +570,8 @@ export class VortexRenderer {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineWidth = Math.max(1.0, Math.min(sx, sy) * 0.34);
-    ctx.strokeStyle = this.colormap === 'archival-ink' && this.fieldMode !== 'smoke'
-      ? 'rgba(15, 23, 42, 0.45)'
+    ctx.strokeStyle = this.isLightColormap()
+      ? 'rgba(15, 23, 42, 0.55)'
       : 'rgba(241, 248, 255, 0.58)';
 
     ctx.beginPath();
@@ -574,8 +596,8 @@ export class VortexRenderer {
     const scale = (stride * Math.min(sx, sy)) / Math.max(0.06, Math.abs(solver.inletSpeed) * 1.4);
 
     ctx.save();
-    ctx.strokeStyle = this.colormap === 'archival-ink' && this.fieldMode !== 'smoke'
-      ? 'rgba(15, 23, 42, 0.55)'
+    ctx.strokeStyle = this.isLightColormap()
+      ? 'rgba(15, 23, 42, 0.62)'
       : 'rgba(255, 255, 255, 0.52)';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
@@ -615,7 +637,7 @@ export class VortexRenderer {
     const ny = solver.ny;
     const cw = this.overlayCanvas.width;
     const ch = this.overlayCanvas.height;
-    const isLight = this.colormap === 'archival-ink' && this.fieldMode !== 'smoke';
+    const isLight = this.isLightColormap();
 
     ctx.save();
     // Minor lattice lines every 4 cells, major block lines every 16 cells
@@ -623,7 +645,7 @@ export class VortexRenderer {
     const majorStep = 16;
 
     ctx.lineWidth = 1;
-    ctx.strokeStyle = isLight ? 'rgba(30, 58, 95, 0.11)' : 'rgba(214, 252, 232, 0.09)';
+    ctx.strokeStyle = isLight ? 'rgba(15, 23, 32, 0.10)' : 'rgba(214, 252, 232, 0.09)';
     ctx.beginPath();
     for (let x = minorStep; x < nx; x += minorStep) {
       if (x % majorStep === 0) continue;
@@ -715,13 +737,14 @@ export class VortexRenderer {
 
     ctx.save();
 
+    const isLight = this.isLightColormap();
     // 1. Target reticle box on the actual fluid field
     const retW = gridCells * sx;
     const retH = gridCells * sy;
     const retX = (cx - halfCells) * sx;
     const retY = (cy - halfCells) * sy;
 
-    ctx.strokeStyle = 'rgba(238, 174, 48, 0.92)';
+    ctx.strokeStyle = isLight ? 'rgba(15, 23, 32, 0.85)' : 'rgba(238, 174, 48, 0.92)';
     ctx.lineWidth = 1.4;
     ctx.strokeRect(retX, retY, retW, retH);
 
@@ -731,7 +754,7 @@ export class VortexRenderer {
     const fromX = placeLeft ? retX : retX + retW;
     const fromY = retY + retH * 0.5;
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(238, 174, 48, 0.62)';
+    ctx.strokeStyle = isLight ? 'rgba(15, 23, 32, 0.52)' : 'rgba(238, 174, 48, 0.62)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(fromX, fromY);
@@ -741,8 +764,8 @@ export class VortexRenderer {
 
     // 2. Loupe frame backdrop & clipping
     const headerH = 22;
-    ctx.fillStyle = 'rgba(8, 12, 13, 0.92)';
-    ctx.strokeStyle = 'rgba(238, 174, 48, 0.72)';
+    ctx.fillStyle = isLight ? 'rgba(24, 27, 31, 0.94)' : 'rgba(8, 12, 13, 0.92)';
+    ctx.strokeStyle = isLight ? 'rgba(15, 23, 32, 0.85)' : 'rgba(238, 174, 48, 0.72)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.roundRect(lx - 1, ly - 1, boxSize + 2, boxSize + headerH + 2, 7);
@@ -750,14 +773,14 @@ export class VortexRenderer {
     ctx.stroke();
 
     // Header label
-    ctx.fillStyle = '#e8dfc5';
+    ctx.fillStyle = isLight ? '#f4f6f8' : '#e8dfc5';
     ctx.font = `600 ${Math.max(10, Math.round(cw * 0.0095))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.textBaseline = 'middle';
     ctx.fillText(`D2Q9 MESH (${cx},${cy})`, lx + 7, ly + headerH * 0.5);
 
     const gx0 = lx;
     const gy0 = ly + headerH;
-    const lut = COLORMAPS[this.colormap] || COLORMAPS['jade-ochre'];
+    const lut = COLORMAPS[this.colormap] || COLORMAPS['ink-white'];
     const cg = 36.0 * this.contrast * 1.45;
     const velScale = cellPx * 4.2;
 
@@ -774,8 +797,7 @@ export class VortexRenderer {
         if (solver.solid[idx] === CELL_SOLID) {
           ctx.fillStyle = '#252b2c';
           ctx.fillRect(px, py, cellPx, cellPx);
-          // Subtle diagonal hatch inside solid voxel
-          ctx.strokeStyle = 'rgba(220, 232, 224, 0.16)';
+          ctx.strokeStyle = 'rgba(220, 232, 224, 0.18)';
           ctx.lineWidth = 0.8;
           ctx.beginPath();
           ctx.moveTo(px + 2, py + cellPx - 2);
@@ -790,7 +812,7 @@ export class VortexRenderer {
         }
 
         // Crisp 1px Cartesian mesh line
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+        ctx.strokeStyle = isLight ? 'rgba(15, 23, 32, 0.16)' : 'rgba(255, 255, 255, 0.13)';
         ctx.lineWidth = 0.7;
         ctx.strokeRect(px, py, cellPx, cellPx);
 
@@ -805,7 +827,10 @@ export class VortexRenderer {
             const my = py + cellPx * 0.5;
             const ex = mx + (vx / mag) * len;
             const ey = my + (vy / mag) * len;
-            ctx.strokeStyle = this.colormap === 'archival-ink' ? 'rgba(14, 38, 74, 0.75)' : 'rgba(254, 252, 232, 0.78)';
+            const isDarkCell = isLight && Math.abs(solver.curl[idx] * cg) > 1.2;
+            ctx.strokeStyle = isLight
+              ? (isDarkCell ? 'rgba(255, 255, 255, 0.86)' : 'rgba(15, 23, 32, 0.78)')
+              : 'rgba(254, 252, 232, 0.78)';
             ctx.lineWidth = 1.0;
             ctx.beginPath();
             ctx.moveTo(mx, my);

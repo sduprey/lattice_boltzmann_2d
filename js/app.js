@@ -517,7 +517,13 @@ function updateColorbar() {
   const cb = document.getElementById('colorbar-canvas');
   const ctx = cb.getContext('2d');
   const mode = renderer.fieldMode;
-  const lut = mode === 'speed' ? COLORMAPS.copper : (COLORMAPS[renderer.colormap] || COLORMAPS['jade-ochre']);
+  const lut = mode === 'speed'
+    ? (renderer.isLightColormap() ? COLORMAPS['ink-speed'] : COLORMAPS.copper)
+    : (COLORMAPS[renderer.colormap] || COLORMAPS['ink-white']);
+
+  // Match stage plate backdrop cleanly to light paper palettes so there are zero harsh dark bars
+  stageEl.classList.toggle('plate-white', renderer.colormap === 'ink-white');
+  stageEl.classList.toggle('plate-parchment', renderer.colormap === 'archival-ink');
 
   const img = ctx.createImageData(cb.width, cb.height);
   for (let x = 0; x < cb.width; x++) {
