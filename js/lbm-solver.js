@@ -795,8 +795,9 @@ export class NavierStokesLBMSolver {
           curl[idx] = 0;
           continue;
         }
-        const edgeFadeX = x < 5 ? x / 5.0 : 1.0;
-        const w = 0.5 * ((uy[idx + 1] - uy[idx - 1]) - (ux[rowDn + x] - ux[rowUp + x])) * edgeFadeY * edgeFadeX;
+        const edgeFadeL = x < 5 ? x / 5.0 : 1.0;
+        const edgeFadeR = x > nx - 6 ? (nx - 1 - x) / 5.0 : 1.0;
+        const w = 0.5 * ((uy[idx + 1] - uy[idx - 1]) - (ux[rowDn + x] - ux[rowUp + x])) * edgeFadeY * edgeFadeL * edgeFadeR;
         curl[idx] = w;
         sumCurl2 += w * w;
         count++;

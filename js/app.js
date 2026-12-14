@@ -19,6 +19,11 @@ const isCompactScreen = window.innerWidth <= 820;
 const solver = new NavierStokesLBMSolver(isCompactScreen ? 280 : 384, isCompactScreen ? 136 : 160);
 const renderer = new VortexRenderer(canvas, overlayCanvas);
 
+// On compact mobile screens disable the on-canvas loupe by default (still inspectable in Calculus tab)
+if (isCompactScreen) {
+  renderer.showLoupe = false;
+}
+
 const state = {
   running: true,
   stepsPerFrame: isCompactScreen ? 7 : 10,
@@ -27,9 +32,12 @@ const state = {
   shape: 'brush', // brush | line | circle | airfoil | ring | rect | star | diamond
   radius: 5.0,
   starPoints: 8,
-  symmetry: 'none', // none | y | x | xy
+  symmetry: 'none',
   undoStack: [],
-  liftHistory: []
+  liftHistory: [],
+  // Inspected D2Q9 cell for the 10x Mesh Loupe & Live Stencil Microscope
+  pinnedCell: null,
+  defaultInspectCell: { x: Math.round(solver.nx * 0.22 + solver.ny * 0.04), y: Math.round(solver.ny * 0.5 - solver.ny * 0.088) }
 };
 
 const pointer = {
@@ -92,6 +100,209 @@ function clientToGrid(clientX, clientY) {
   ];
 }
 
+function getInspectedCell() {
+  if (state.tool === 'view' && pointer.hovering && !state.pinnedCell) {
+    return { x: pointer.curX | 0, y: pointer.curY | 0 };
+  }
+  if (state.pinnedCell) return state.pinnedCell;
+  return state.defaultInspectCell;
+}
+
+function computeDefaultInspectCell() {
+  // Find an interesting boundary-layer cell right on the obstacle edge (or wake)
+  const nx = solver.nx;
+  const ny = solver.ny;
+  for (let y = Math.round(ny * 0.25); y < Math.round(ny * 0.75); y++) {
+    for (let x = Math.round(nx * 0.14); x < Math.round(nx * 0.55); x++) {
+      if (solver.solid[y * nx + x] === CELL_SOLID && solver.solid[(y - 1) * nx + x] === CELL_FLUID) {
+        state.defaultInspectCell = { x: Math.min(nx - 8, x + 2), y: Math.max(8, y - 1) };
+        return;
+      }
+    }
+  }
+  state.defaultInspectCell = { x: Math.round(nx * 0.30), y: Math.round(ny * 0.48) };
+}
+
+// ---------------------------------------------------------------------------
+// Live D2Q9 Velocity Stencil Microscope (Calculus Tab)
+// ---------------------------------------------------------------------------
+const stencilCanvas = document.getElementById('stencil-canvas');
+const stencilCtx = stencilCanvas.getContext('2d');
+
+function drawD2Q9Stencil(cellX, cellY) {
+  const ctx = stencilCtx;
+  const w = stencilCanvas.width;
+  const h = stencilCanvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const nx = solver.nx;
+  const ny = solver.ny;
+  const x = Math.max(1, Math.min(nx - 2, cellX | 0));
+  const y = Math.max(1, Math.min(ny - 2, cellY | 0));
+  const idx = y * nx + x;
+  const isSolid = solver.solid[idx] === CELL_SOLID;
+
+  document.getElementById('stencil-cell-label').textContent = isSolid
+    ? `(${x}, ${y}) SOLID`
+    : `(${x}, ${y})${state.pinnedCell ? ' PINNED' : ''}`;
+
+  const cx = w * 0.33;
+  const cy = h * 0.52;
+  const maxArm = Math.min(w * 0.25, h * 0.39);
+
+  // Subtle lattice box frame around the center cell
+  ctx.save();
+  ctx.strokeStyle = 'rgba(203, 214, 206, 0.16)';
+  ctx.setLineDash([3, 3]);
+  ctx.strokeRect(cx - maxArm * 0.92, cy - maxArm * 0.92, maxArm * 1.84, maxArm * 1.84);
+  ctx.setLineDash([]);
+
+  const dirs = [
+    { name: 'f₀', dx: 0, dy: 0, w: 4 / 9, val: solver.f0[idx] },
+    { name: 'f₁', dx: 1, dy: 0, w: 1 / 9, val: solver.f1[idx] },
+    { name: 'f₂', dx: 0, dy: 1, w: 1 / 9, val: solver.f2[idx] },
+    { name: 'f₃', dx: -1, dy: 0, w: 1 / 9, val: solver.f3[idx] },
+    { name: 'f₄', dx: 0, dy: -1, w: 1 / 9, val: solver.f4[idx] },
+    { name: 'f₅', dx: 1, dy: 1, w: 1 / 36, val: solver.f5[idx] },
+    { name: 'f₆', dx: -1, dy: 1, w: 1 / 36, val: solver.f6[idx] },
+    { name: 'f₇', dx: -1, dy: -1, w: 1 / 36, val: solver.f7[idx] },
+    { name: 'f₈', dx: 1, dy: -1, w: 1 / 36, val: solver.f8[idx] }
+  ];
+
+  if (isSolid) {
+    // Solid cell schematic showing bounce-back arrows
+    ctx.fillStyle = 'rgba(37, 43, 44, 0.9)';
+    ctx.fillRect(cx - 26, cy - 26, 52, 52);
+    ctx.strokeStyle = '#eaae30';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx - 26, cy - 26, 52, 52);
+
+    ctx.fillStyle = '#fde08d';
+    ctx.font = '600 11px ui-monospace, Menlo, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SOLID', cx, cy - 5);
+    ctx.fillStyle = '#9caea6';
+    ctx.font = '500 9.5px ui-monospace, Menlo, monospace';
+    ctx.fillText('bounce-back', cx, cy + 9);
+  } else {
+    // Draw the 8 directional populations scaled relative to their equilibrium weights w_i
+    for (let i = 1; i <= 8; i++) {
+      const d = dirs[i];
+      const norm = Math.min(1.65, Math.max(0.35, d.val / d.w));
+      const diagFactor = d.dx !== 0 && d.dy !== 0 ? 0.72 : 1.0;
+      const len = maxArm * 0.58 * norm * diagFactor;
+      const ex = cx + d.dx * len;
+      const ey = cy + d.dy * len;
+
+      // Check if neighbor in this direction is solid (bounce-back link!)
+      const nIdx = (y + d.dy) * nx + (x + d.dx);
+      const hitsWall = solver.solid[nIdx] === CELL_SOLID;
+
+      ctx.strokeStyle = hitsWall ? '#f5be49' : (norm >= 1.0 ? '#1ec68a' : 'rgba(167, 243, 208, 0.52)');
+      ctx.lineWidth = hitsWall ? 2.2 : 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+
+      // Arrowhead
+      const ang = Math.atan2(ey - cy, ex - cx);
+      const ah = 5;
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - Math.cos(ang - 0.5) * ah, ey - Math.sin(ang - 0.5) * ah);
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - Math.cos(ang + 0.5) * ah, ey - Math.sin(ang + 0.5) * ah);
+      ctx.stroke();
+
+      // Direction label
+      const lx = cx + d.dx * (maxArm * (diagFactor === 1 ? 0.96 : 0.78));
+      const ly = cy + d.dy * (maxArm * (diagFactor === 1 ? 0.96 : 0.78));
+      ctx.fillStyle = hitsWall ? '#fde08d' : '#8c9e96';
+      ctx.font = '600 9px ui-monospace, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.name, lx, ly);
+    }
+
+    // Center rest population f0 dot
+    const r0 = 4.5 + 3.5 * Math.min(1.4, dirs[0].val / dirs[0].w);
+    ctx.fillStyle = '#0c1112';
+    ctx.strokeStyle = '#6ee7b7';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Resultant macroscopic velocity vector u (thick bright saffron-gold arrow)
+    const ux = solver.ux[idx];
+    const uy = solver.uy[idx];
+    const spd = Math.hypot(ux, uy);
+    if (spd > 0.002) {
+      const uLen = Math.min(maxArm * 0.92, spd * maxArm * 5.8);
+      const ex = cx + (ux / spd) * uLen;
+      const ey = cy + (uy / spd) * uLen;
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      const ang = Math.atan2(ey - cy, ex - cx);
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - Math.cos(ang - 0.45) * 7, ey - Math.sin(ang - 0.45) * 7);
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - Math.cos(ang + 0.45) * 7, ey - Math.sin(ang + 0.45) * 7);
+      ctx.stroke();
+    }
+  }
+
+  // Right-side live f_0..f_8 readout table inside the microscope canvas
+  const tx = w * 0.65;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 9.5px ui-monospace, Menlo, monospace';
+  ctx.fillStyle = '#8c9e96';
+  ctx.fillText('LIVE fᵢ POPULATIONS', tx, 13);
+
+  for (let i = 0; i < 9; i++) {
+    const py = 28 + i * 14;
+    const d = dirs[i];
+    ctx.fillStyle = i === 0 ? '#6ee7b7' : '#9eb0a8';
+    ctx.fillText(`${d.name}`, tx, py);
+    ctx.fillStyle = isSolid ? '#64748b' : '#edf1ec';
+    ctx.fillText(isSolid ? '  —  ' : d.val.toFixed(4), tx + 22, py);
+    // Tiny mini bar
+    if (!isSolid) {
+      const barW = Math.min(34, Math.max(2, (d.val / d.w) * 20));
+      ctx.fillStyle = i === 0 ? '#1ec68a' : '#eaae30';
+      ctx.fillRect(tx + 66, py - 3, barW, 5);
+    }
+  }
+
+  ctx.restore();
+
+  // Update macroscopic moment boxes below stencil
+  if (isSolid) {
+    document.getElementById('m-rho').textContent = 'wall';
+    document.getElementById('m-ux').textContent = '0.000';
+    document.getElementById('m-uy').textContent = '0.000';
+    document.getElementById('m-curl').textContent = '0.000';
+  } else {
+    const r = solver.rho[idx];
+    const u = solver.ux[idx];
+    const v = solver.uy[idx];
+    const c = solver.curl[idx];
+    document.getElementById('m-rho').textContent = r.toFixed(4);
+    document.getElementById('m-ux').textContent = (u >= 0 ? '+' : '') + u.toFixed(3);
+    document.getElementById('m-uy').textContent = (v >= 0 ? '+' : '') + v.toFixed(3);
+    document.getElementById('m-curl').textContent = (c >= 0 ? '+' : '') + c.toFixed(4);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Presets
 // ---------------------------------------------------------------------------
@@ -137,9 +348,10 @@ function loadPreset(idx, prewarm = false) {
 
   state.undoStack = [];
   state.liftHistory = [];
+  state.pinnedCell = null;
+  computeDefaultInspectCell();
 
   if (prewarm) {
-    // Run ~260 quick steps so vortices & wake are immediately flowing briskly
     for (let i = 0; i < 260; i++) solver.step();
   }
 
@@ -164,7 +376,7 @@ function loadPreset(idx, prewarm = false) {
 }
 
 // ---------------------------------------------------------------------------
-// Drawing & Fluid Interaction
+// Drawing & Safe Probe Interaction
 // ---------------------------------------------------------------------------
 function pushUndo() {
   state.undoStack.push(solver.captureGeometry());
@@ -206,9 +418,21 @@ function commitShape(x0, y0, x1, y1) {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (state.tool === 'view') return; // Canvas locked — clicks cannot alter computation
-  canvas.setPointerCapture(e.pointerId);
   const [gx, gy] = clientToGrid(e.clientX, e.clientY);
+
+  // In safe View & Probe mode, clicking ONLY pins/unpins the read-only D2Q9 microscope cell!
+  if (state.tool === 'view') {
+    const cx = gx | 0, cy = gy | 0;
+    if (state.pinnedCell && Math.hypot(state.pinnedCell.x - cx, state.pinnedCell.y - cy) < 6) {
+      state.pinnedCell = null; // click again to unpin
+    } else {
+      state.pinnedCell = { x: cx, y: cy };
+    }
+    drawD2Q9Stencil(cx, cy);
+    return;
+  }
+
+  canvas.setPointerCapture(e.pointerId);
   pointer.down = true;
   pointer.startX = gx;
   pointer.startY = gy;
@@ -261,7 +485,9 @@ canvas.addEventListener('pointerup', (e) => {
 
 canvas.addEventListener('pointerleave', () => {
   pointer.hovering = false;
-  document.getElementById('probe-coords').textContent = 'Hover to probe flow';
+  document.getElementById('probe-coords').textContent = state.pinnedCell
+    ? `Pinned (${state.pinnedCell.x}, ${state.pinnedCell.y}) · click to unpin`
+    : 'Hover or click to inspect D2Q9 cell';
   document.getElementById('probe-vel').textContent = '';
   document.getElementById('probe-curl').textContent = '';
   document.getElementById('probe-rho').textContent = '';
@@ -278,23 +504,20 @@ function updateProbeHUD(x, y) {
     document.getElementById('probe-curl').textContent = `ω ${w >= 0 ? '+' : ''}${w.toFixed(4)}`;
     document.getElementById('probe-rho').textContent = `ρ ${r.toFixed(3)}`;
   } else {
-    document.getElementById('probe-vel').textContent = 'Solid Obstacle';
-    document.getElementById('probe-curl').textContent = 'No-slip bounce-back';
+    document.getElementById('probe-vel').textContent = 'Solid Voxel';
+    document.getElementById('probe-curl').textContent = 'Halfway bounce-back';
     document.getElementById('probe-rho').textContent = '';
   }
 }
 
 // ---------------------------------------------------------------------------
-// Colorbar & Lift Oscillation Sparkline
+// Colorbar & Lift Sparkline
 // ---------------------------------------------------------------------------
 function updateColorbar() {
   const cb = document.getElementById('colorbar-canvas');
   const ctx = cb.getContext('2d');
   const mode = renderer.fieldMode;
-  const lut =
-    mode === 'speed'
-      ? COLORMAPS[renderer.colormap === 'viridis' ? 'viridis' : 'inferno']
-      : COLORMAPS[renderer.colormap] || COLORMAPS['cyan-amber'];
+  const lut = mode === 'speed' ? COLORMAPS.copper : (COLORMAPS[renderer.colormap] || COLORMAPS['jade-ochre']);
 
   const img = ctx.createImageData(cb.width, cb.height);
   for (let x = 0; x < cb.width; x++) {
@@ -344,9 +567,8 @@ function drawSparkline() {
   }
   maxAbs *= 1.18;
 
-  // Zero centerline
   const midY = h * 0.5;
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+  ctx.strokeStyle = 'rgba(203, 214, 206, 0.22)';
   ctx.setLineDash([3, 3]);
   ctx.beginPath();
   ctx.moveTo(0, midY);
@@ -361,7 +583,7 @@ function drawSparkline() {
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = '#22d3ee';
+  ctx.strokeStyle = '#1ec68a';
   ctx.lineWidth = 1.8;
   ctx.stroke();
 
@@ -383,8 +605,48 @@ function syncPhysicsUI() {
   if (solver.reynolds < 55) reg.textContent = 'Steady Laminar';
   else if (solver.reynolds < 380) reg.textContent = 'Kármán Vortex Street';
   else reg.textContent = 'Turbulent Vortex Cascade';
+
+  // Sync live Calculus tab numbers
+  document.getElementById('math-grid-badge').textContent = `${solver.nx} × ${solver.ny}`;
+  document.getElementById('math-cell-count').textContent = solver.n.toLocaleString();
+  document.getElementById('math-dof-count').textContent = (solver.n * 9).toLocaleString();
+  document.getElementById('m-tau').textContent = solver.tau.toFixed(4);
+  document.getElementById('m-nu').textContent = solver.viscosity.toFixed(4);
+  document.getElementById('m-omp').textContent = solver.omegaPlus.toFixed(2);
+  document.getElementById('m-omm').textContent = solver.omegaMinus.toFixed(2);
 }
 
+function syncMeshButtons() {
+  document.getElementById('btn-mesh-quick').classList.toggle('active', renderer.showLoupe);
+  document.getElementById('btn-toggle-loupe').classList.toggle('active', renderer.showLoupe);
+  document.getElementById('btn-toggle-mesh').classList.toggle('active', renderer.showMesh);
+  document.getElementById('toggle-loupe').checked = renderer.showLoupe;
+  document.getElementById('toggle-mesh').checked = renderer.showMesh;
+}
+
+function toggleLoupe() {
+  renderer.showLoupe = !renderer.showLoupe;
+  syncMeshButtons();
+}
+
+function toggleMeshGrid() {
+  renderer.showMesh = !renderer.showMesh;
+  syncMeshButtons();
+}
+
+document.getElementById('btn-mesh-quick').addEventListener('click', toggleLoupe);
+document.getElementById('btn-toggle-loupe').addEventListener('click', toggleLoupe);
+document.getElementById('btn-toggle-mesh').addEventListener('click', toggleMeshGrid);
+document.getElementById('toggle-loupe').addEventListener('change', (e) => {
+  renderer.showLoupe = e.target.checked;
+  syncMeshButtons();
+});
+document.getElementById('toggle-mesh').addEventListener('change', (e) => {
+  renderer.showMesh = e.target.checked;
+  syncMeshButtons();
+});
+
+// Tabs
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
@@ -405,8 +667,10 @@ document.getElementById('btn-step').addEventListener('click', () => {
   state.running = false;
   document.getElementById('play-icon').textContent = '▶';
   document.getElementById('play-label').textContent = 'Run';
-  for (let i = 0; i < 10; i++) solver.step();
-  if (renderer.showParticles) solver.advectParticles(2.2);
+  solver.step();
+  if (renderer.showParticles) solver.advectParticles(1.2);
+  const ic = getInspectedCell();
+  drawD2Q9Stencil(ic.x, ic.y);
 });
 
 document.getElementById('btn-reset-flow').addEventListener('click', () => {
@@ -473,6 +737,7 @@ document.getElementById('btn-clear-obstacles').addEventListener('click', () => {
   pushUndo();
   clearObstacles(solver);
   solver.resetFlow();
+  computeDefaultInspectCell();
 });
 
 document.getElementById('btn-random-cylinders').addEventListener('click', () => {
@@ -535,9 +800,7 @@ document.querySelectorAll('#field-buttons .chip').forEach((btn) => {
   btn.addEventListener('click', () => {
     renderer.fieldMode = btn.dataset.field;
     syncSmokeAdvection();
-    if (solver.advectSmoke) {
-      solver._injectInletDye();
-    }
+    if (solver.advectSmoke) solver._injectInletDye();
     document.querySelectorAll('#field-buttons .chip').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     updateColorbar();
@@ -599,8 +862,13 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     undoGeometry();
   } else if (e.key === 's' || e.key === 'S') {
-    for (let i = 0; i < 10; i++) solver.step();
-    if (renderer.showParticles) solver.advectParticles(2.2);
+    state.running = false;
+    document.getElementById('play-icon').textContent = '▶';
+    document.getElementById('play-label').textContent = 'Run';
+    solver.step();
+    if (renderer.showParticles) solver.advectParticles(1.2);
+  } else if (e.key === 'm' || e.key === 'M') {
+    toggleLoupe();
   } else if (e.key === '0' || e.key === 'Escape') {
     selectTool('view');
   } else if (e.key >= '1' && e.key <= '5') {
@@ -615,6 +883,7 @@ window.addEventListener('keydown', (e) => {
 let lastFrame = performance.now();
 let fpsAccum = 0;
 let fpsFrames = 0;
+let stepsAccum = 0;
 let hudTimer = 0;
 
 function tick(now) {
@@ -627,10 +896,13 @@ function tick(now) {
     for (let s = 0; s < state.stepsPerFrame; s++) {
       solver.step();
     }
+    stepsAccum += state.stepsPerFrame;
     if (renderer.showParticles) {
       solver.advectParticles(Math.min(4.0, state.stepsPerFrame * 0.45));
     }
   }
+
+  const inspectCell = getInspectedCell();
 
   renderer.render(solver, {
     hovering: pointer.hovering,
@@ -643,21 +915,27 @@ function tick(now) {
     shape: state.shape,
     tool: state.tool,
     symmetry: state.symmetry,
-    starPoints: state.starPoints
+    starPoints: state.starPoints,
+    loupeCell: inspectCell
   });
 
   hudTimer += dt;
-  if (hudTimer >= 160) {
+  if (hudTimer >= 140) {
+    const elapsedSec = Math.max(0.01, fpsAccum / 1000);
+    const fps = fpsFrames > 0 ? Math.round(fpsFrames / elapsedSec) : 60;
+    const mlups = (stepsAccum * solver.n) / (elapsedSec * 1e6);
     hudTimer = 0;
-    const fps = fpsFrames > 0 ? Math.round((fpsFrames * 1000) / Math.max(1, fpsAccum)) : 60;
     fpsAccum = 0;
     fpsFrames = 0;
+    stepsAccum = 0;
 
+    document.getElementById('stat-mlups').textContent = mlups.toFixed(1);
     document.getElementById('stat-drag').textContent = solver.dragForce.toFixed(2);
     document.getElementById('stat-lift').textContent = (solver.liftForce >= 0 ? '+' : '') + solver.liftForce.toFixed(2);
-    document.getElementById('stat-ma').textContent = (solver.maxSpeed * Math.sqrt(3)).toFixed(3);
     document.getElementById('stat-steps').textContent = solver.stepCount.toLocaleString();
     document.getElementById('stat-fps').textContent = String(fps);
+
+    drawD2Q9Stencil(inspectCell.x, inspectCell.y);
 
     if (state.running) {
       state.liftHistory.push(solver.liftForce);
@@ -670,7 +948,7 @@ function tick(now) {
 }
 
 // ---------------------------------------------------------------------------
-// Init — pre-warm 420 steps so an iconic Kármán vortex wake is already rolling!
+// Init
 // ---------------------------------------------------------------------------
 buildPresetList();
 if (isCompactScreen) {
@@ -681,10 +959,12 @@ if (isCompactScreen) {
 resizeDisplayCanvas();
 loadPreset(0, false);
 updateColorbar();
+syncMeshButtons();
 
-for (let i = 0; i < 520; i++) {
+for (let i = 0; i < 540; i++) {
   solver.step();
 }
 state.liftHistory.push(solver.liftForce);
+drawD2Q9Stencil(state.defaultInspectCell.x, state.defaultInspectCell.y);
 
 requestAnimationFrame(tick);

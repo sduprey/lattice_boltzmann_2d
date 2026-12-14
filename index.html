@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VortexLBM 2D — Navier–Stokes Lattice Boltzmann Wind Tunnel</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2306b6d4'/%3E%3Cstop offset='0.5' stop-color='%231e1b4b'/%3E%3Cstop offset='1' stop-color='%23f97316'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='url(%23g)'/%3E%3Crect x='9' y='10' width='3' height='12' rx='1.5' fill='%23fff'/%3E%3Crect x='14.5' y='7' width='3' height='18' rx='1.5' fill='%2367e8f9'/%3E%3Crect x='20' y='10' width='3' height='12' rx='1.5' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2310b981'/%3E%3Cstop offset='0.5' stop-color='%23122220'/%3E%3Cstop offset='1' stop-color='%23eab308'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='url(%23g)'/%3E%3Crect x='9' y='10' width='3' height='12' rx='1.5' fill='%23d1fae5'/%3E%3Crect x='14.5' y='7' width='3' height='18' rx='1.5' fill='%23fef08a'/%3E%3Crect x='20' y='10' width='3' height='12' rx='1.5' fill='%23d1fae5'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -16,8 +16,8 @@
           <span></span><span></span><span></span>
         </div>
         <div>
-          <h1>VortexLBM <span class="badge">2D</span></h1>
-          <p class="subtitle">D2Q9 Navier–Stokes TRT+LES Lattice Boltzmann Wind Tunnel</p>
+          <h1>VortexLBM <span class="badge">D2Q9</span></h1>
+          <p class="subtitle">2D Navier–Stokes Lattice Boltzmann Wind Tunnel · TRT + LES</p>
         </div>
       </div>
 
@@ -25,28 +25,29 @@
         <button id="btn-play" class="btn btn-primary" title="Play / Pause (Space)">
           <span id="play-icon">❚❚</span> <span id="play-label">Pause</span>
         </button>
-        <button id="btn-step" class="btn" title="Advance 10 LBM steps (S)">Step</button>
-        <button id="btn-reset-flow" class="btn" title="Reset flow keeping geometry (R)">Reset Flow</button>
+        <button id="btn-step" class="btn" title="Advance 1 single LBM collide+stream tick (S)">+1 Tick</button>
+        <button id="btn-mesh-quick" class="btn btn-toggle active" title="Toggle 10x D2Q9 Mesh Loupe (M)">Mesh Loupe</button>
+        <button id="btn-reset-flow" class="btn" title="Reset flow keeping geometry (R)">Reset</button>
         <button id="btn-undo" class="btn" title="Undo geometry edit (Ctrl+Z)">Undo</button>
-        <button id="btn-snapshot" class="btn" title="Save PNG Snapshot">Snapshot</button>
+        <button id="btn-snapshot" class="btn" title="Save PNG Snapshot">PNG</button>
       </div>
 
       <div class="telemetry-strip">
-        <div class="metric accent-cold">
+        <div class="metric accent-jade">
           <span class="metric-label">Re</span>
-          <span id="stat-re" class="metric-value">275</span>
+          <span id="stat-re" class="metric-value">351</span>
+        </div>
+        <div class="metric accent-ochre">
+          <span class="metric-label">MLUPS</span>
+          <span id="stat-mlups" class="metric-value">18.0</span>
         </div>
         <div class="metric">
           <span class="metric-label">Drag</span>
           <span id="stat-drag" class="metric-value">0.00</span>
         </div>
-        <div class="metric accent-warm">
+        <div class="metric">
           <span class="metric-label">Lift</span>
           <span id="stat-lift" class="metric-value">0.00</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">Ma<sub>max</sub></span>
-          <span id="stat-ma" class="metric-value">0.000</span>
         </div>
         <div class="metric">
           <span class="metric-label">Steps</span>
@@ -83,7 +84,7 @@
 
           <!-- Floating Hover Inspector -->
           <div class="hud-inspector" id="hud-inspector">
-            <span id="probe-coords">Hover to probe flow</span>
+            <span id="probe-coords">Hover or click to inspect D2Q9 cell</span>
             <span id="probe-vel"></span>
             <span id="probe-curl"></span>
             <span id="probe-rho"></span>
@@ -101,8 +102,8 @@
         <div class="tool-dock" role="toolbar" aria-label="Geometry and vortex tools">
           <div class="dock-group">
             <span class="dock-label">Mode</span>
-            <button class="tool-btn active" data-tool="view" title="Safe View & Probe Only — clicks cannot alter simulation (0 / Esc)">
-              <span class="dot dot-lock"></span> View Only
+            <button class="tool-btn active" data-tool="view" title="Safe View & Cell Inspector — clicks pin D2Q9 probe without altering flow (0 / Esc)">
+              <span class="dot dot-lock"></span> View &amp; Probe
             </button>
           </div>
 
@@ -138,15 +139,76 @@
       <!-- Right Control Sidebar -->
       <aside class="sidebar">
         <div class="sidebar-tabs" role="tablist">
-          <button class="tab-btn active" data-tab="geometries">Geometries</button>
-          <button class="tab-btn" data-tab="studio">Draw Studio</button>
-          <button class="tab-btn" data-tab="physics">Flow Physics</button>
-          <button class="tab-btn" data-tab="visuals">Visuals</button>
+          <button class="tab-btn active" data-tab="calculus">Calculus</button>
+          <button class="tab-btn" data-tab="geometries">Shapes</button>
+          <button class="tab-btn" data-tab="studio">Draw</button>
+          <button class="tab-btn" data-tab="physics">Physics</button>
+          <button class="tab-btn" data-tab="visuals">Colors</button>
         </div>
 
         <div class="sidebar-body">
-          <!-- TAB 1: GEOMETRY PRESETS -->
-          <div class="tab-panel active" id="tab-geometries">
+          <!-- TAB 1: CALCULUS, MESHING & LIVE D2Q9 MICROSCOPE -->
+          <div class="tab-panel active" id="tab-calculus">
+            <div class="panel-section">
+              <div class="section-header">
+                <h3>1. Cartesian D2Q9 Mesh</h3>
+                <span id="math-grid-badge" class="pill pill-warm">384 × 160</span>
+              </div>
+              <p class="math-note">
+                Unlike unstructured finite-element meshes, LBM discretizes space into a uniform Cartesian lattice of
+                <strong id="math-cell-count">61,440</strong> nodes. Each node stores <strong>9 velocity populations</strong>
+                (<span class="mono">f₀…f₈</span>) totaling <strong id="math-dof-count">552,960</strong> floats updated per tick.
+              </p>
+              <div class="chip-grid cols-2 mt-sm">
+                <button id="btn-toggle-loupe" class="chip active">10× Mesh Loupe</button>
+                <button id="btn-toggle-mesh" class="chip">Full Grid &amp; Walls</button>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-header">
+                <h3>2. Live D2Q9 Cell Microscope</h3>
+                <span id="stencil-cell-label" class="mono small accent-text">(86, 67)</span>
+              </div>
+              <div class="stencil-wrap">
+                <canvas id="stencil-canvas" width="290" height="156"></canvas>
+              </div>
+              <div class="live-moments" id="live-moments">
+                <div><span class="muted">ρ = Σfᵢ</span><strong id="m-rho" class="mono">1.000</strong></div>
+                <div><span class="muted">uₓ</span><strong id="m-ux" class="mono">+0.115</strong></div>
+                <div><span class="muted">uᵧ</span><strong id="m-uy" class="mono">+0.000</strong></div>
+                <div><span class="muted">ω = ∇×u</span><strong id="m-curl" class="mono">+0.000</strong></div>
+              </div>
+              <p class="math-hint">Hover or click on the tunnel (in <em>View &amp; Probe</em>) to inspect any node's 9 live populations.</p>
+            </div>
+
+            <div class="panel-section">
+              <h3>3. Collide → Stream Pipeline</h3>
+              <ol class="algo-steps">
+                <li>
+                  <div class="algo-title">Macroscopic Moments</div>
+                  <div class="formula">ρ = Σᵢ fᵢ &nbsp;·&nbsp; u = (1/ρ) Σᵢ fᵢ eᵢ &nbsp;·&nbsp; p = cₛ²ρ</div>
+                </li>
+                <li>
+                  <div class="algo-title">Local TRT Collision (+ LES)</div>
+                  <div class="formula">fᵢ* = fᵢ − ω₊(fᵢ⁺ − fᵢᵉᵠ⁺) − ω₋(fᵢ⁻ − fᵢᵉᵠ⁻)</div>
+                  <div class="algo-live mono">
+                    τ = <span id="m-tau">0.5285</span> · ν = <span id="m-nu">0.0095</span> · ω₊ = <span id="m-omp">1.89</span> · ω₋ = <span id="m-omm">0.11</span>
+                  </div>
+                </li>
+                <li>
+                  <div class="algo-title">Streaming &amp; Bounce-Back</div>
+                  <div class="formula">fᵢ(x+eᵢ, t+1) = fᵢ*(x,t) &nbsp;|&nbsp; wall: fᵢ̄ ← fᵢ*</div>
+                  <p class="math-note small mt-xs">
+                    Gold segments in the loupe mark exact halfway bounce-back wall links — arbitrary shapes need <strong>zero remeshing</strong>.
+                  </p>
+                </li>
+              </ol>
+            </div>
+          </div>
+
+          <!-- TAB 2: GEOMETRY PRESETS -->
+          <div class="tab-panel" id="tab-geometries">
             <div class="panel-section">
               <div class="section-header">
                 <h3>Wind-Tunnel Geometries</h3>
@@ -164,7 +226,7 @@
             </div>
           </div>
 
-          <!-- TAB 2: DRAW STUDIO -->
+          <!-- TAB 3: DRAW STUDIO -->
           <div class="tab-panel" id="tab-studio">
             <div class="panel-section">
               <h3>Obstacle Shape Stamp</h3>
@@ -178,7 +240,7 @@
                 <button class="chip" data-shape="star">Star / Gear</button>
                 <button class="chip" data-shape="diamond">Diamond</button>
               </div>
-              <p class="muted small mt-xs">Tip: Drag with <strong>Airfoil Wing</strong> to set chord length &amp; angle of attack live.</p>
+              <p class="muted small mt-xs">Selecting a shape automatically unlocks <strong>Solid Wall</strong> mode. Hit <kbd>Esc</kbd> to re-lock.</p>
             </div>
 
             <div class="panel-section">
@@ -214,29 +276,29 @@
             </div>
           </div>
 
-          <!-- TAB 3: FLOW PHYSICS -->
+          <!-- TAB 4: FLOW PHYSICS -->
           <div class="tab-panel" id="tab-physics">
             <div class="panel-section">
               <div class="control-row">
                 <label for="slider-speed-in">Wind Speed (U₀)</label>
-                <span id="val-u0" class="mono">0.105</span>
+                <span id="val-u0" class="mono">0.115</span>
               </div>
-              <input type="range" id="slider-speed-in" min="0.02" max="0.145" step="0.005" value="0.105" />
+              <input type="range" id="slider-speed-in" min="0.02" max="0.145" step="0.005" value="0.115" />
 
               <div class="control-row mt-sm">
                 <label for="slider-visc">Viscosity (ν)</label>
-                <span id="val-visc" class="mono">0.0100</span>
+                <span id="val-visc" class="mono">0.0095</span>
               </div>
-              <input type="range" id="slider-visc" min="-2.6" max="-1.1" step="0.02" value="-2.00" />
+              <input type="range" id="slider-visc" min="-2.6" max="-1.1" step="0.02" value="-2.02" />
 
               <div class="regime-bar">
                 <span id="re-regime" class="pill pill-warm">Kármán Vortex Street</span>
-                <span id="val-re-side" class="mono small">Re ≈ 275</span>
+                <span id="val-re-side" class="mono small">Re ≈ 351</span>
               </div>
 
               <div class="chip-grid cols-3 mt-sm">
                 <button class="chip re-preset" data-visc="0.045">Laminar</button>
-                <button class="chip re-preset active" data-visc="0.010">Kármán</button>
+                <button class="chip re-preset active" data-visc="0.0095">Kármán</button>
                 <button class="chip re-preset" data-visc="0.0042">Turbulent</button>
               </div>
             </div>
@@ -284,7 +346,7 @@
             </div>
           </div>
 
-          <!-- TAB 4: VISUALIZATION -->
+          <!-- TAB 5: VISUALIZATION & PALETTES -->
           <div class="tab-panel" id="tab-visuals">
             <div class="panel-section">
               <h3>Rendered Field</h3>
@@ -298,31 +360,31 @@
             </div>
 
             <div class="panel-section">
-              <h3>Colormap</h3>
+              <h3>Editorial Colormap</h3>
               <div class="colormap-grid" id="colormap-buttons">
-                <button class="cmap-btn active" data-cmap="cyan-amber">
-                  <span class="swatch swatch-cyan-amber"></span>
-                  <span>Cyan–Amber</span>
+                <button class="cmap-btn active" data-cmap="jade-ochre">
+                  <span class="swatch swatch-jade-ochre"></span>
+                  <span>Malachite &amp; Ochre</span>
                 </button>
-                <button class="cmap-btn" data-cmap="neon-prism">
-                  <span class="swatch swatch-neon-prism"></span>
-                  <span>Neon Prism</span>
+                <button class="cmap-btn" data-cmap="archival-ink">
+                  <span class="swatch swatch-archival-ink"></span>
+                  <span>Archival Paper</span>
                 </button>
-                <button class="cmap-btn" data-cmap="cfd-rdbu">
-                  <span class="swatch swatch-cfd-rdbu"></span>
-                  <span>CFD Red–Blue</span>
+                <button class="cmap-btn" data-cmap="plum-citrine">
+                  <span class="swatch swatch-plum-citrine"></span>
+                  <span>Amethyst &amp; Citrine</span>
                 </button>
-                <button class="cmap-btn" data-cmap="inferno">
-                  <span class="swatch swatch-inferno"></span>
-                  <span>Inferno</span>
+                <button class="cmap-btn" data-cmap="silver-mercury">
+                  <span class="swatch swatch-silver-mercury"></span>
+                  <span>Silver Schlieren</span>
                 </button>
               </div>
             </div>
 
             <div class="panel-section">
-              <h3>Smoke Rake Pattern</h3>
+              <h3>Smoke Rake &amp; Sharpness</h3>
               <div class="chip-grid cols-3" id="smoke-buttons">
-                <button class="chip active" data-smoke="ribbons">7 Ribbons</button>
+                <button class="chip active" data-smoke="ribbons">9 Ribbons</button>
                 <button class="chip" data-smoke="center">Center Jet</button>
                 <button class="chip" data-smoke="split">Split Mix</button>
                 <button class="chip" data-smoke="rainbow">Rainbow</button>
@@ -343,7 +405,15 @@
             </div>
 
             <div class="panel-section">
-              <h3>Flow Overlays</h3>
+              <h3>Flow &amp; Mesh Overlays</h3>
+              <label class="toggle-row">
+                <span>10× D2Q9 Mesh Loupe</span>
+                <input type="checkbox" id="toggle-loupe" checked />
+              </label>
+              <label class="toggle-row">
+                <span>Full Cartesian Mesh Grid</span>
+                <input type="checkbox" id="toggle-mesh" />
+              </label>
               <label class="toggle-row">
                 <span>Tracer Particle Streaks</span>
                 <input type="checkbox" id="toggle-particles" />
@@ -361,7 +431,7 @@
         </div>
 
         <footer class="sidebar-footer">
-          <span class="muted small">Keys: <kbd>Space</kbd> Pause · <kbd>R</kbd> Reset · <kbd>0</kbd> Lock · <kbd>1–5</kbd> Edit · <kbd>Ctrl+Z</kbd> Undo</span>
+          <span class="muted small"><kbd>Space</kbd> Pause · <kbd>S</kbd> +1 · <kbd>M</kbd> Loupe · <kbd>0</kbd> Probe · <kbd>1–5</kbd> Edit</span>
         </footer>
       </aside>
     </main>

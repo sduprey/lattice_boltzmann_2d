@@ -23,53 +23,58 @@ function buildLUT(stops) {
 }
 
 export const COLORMAPS = {
-  'cyan-amber': buildLUT([
-    [0.0, 224, 252, 255],
-    [0.14, 34, 211, 238],
-    [0.32, 29, 78, 216],
-    [0.45, 10, 16, 36],
-    [0.50, 5, 8, 14],
-    [0.55, 38, 12, 20],
-    [0.68, 220, 38, 38],
-    [0.86, 251, 146, 60],
-    [1.0, 254, 252, 208]
+  // Signature Editorial Palette: Malachite Jade (-ω) vs Saffron Ochre (+ω) on mineral obsidian
+  'jade-ochre': buildLUT([
+    [0.0, 214, 252, 232],
+    [0.14, 26, 198, 138],
+    [0.32, 13, 102, 88],
+    [0.45, 9, 24, 24],
+    [0.50, 7, 10, 11],
+    [0.55, 32, 18, 12],
+    [0.68, 178, 72, 28],
+    [0.86, 238, 174, 48],
+    [1.0, 254, 249, 212]
   ]),
-  'neon-prism': buildLUT([
-    [0.0, 167, 243, 208],
-    [0.16, 16, 185, 129],
-    [0.34, 15, 76, 117],
-    [0.46, 10, 12, 22],
-    [0.50, 5, 7, 13],
-    [0.54, 36, 10, 48],
-    [0.70, 217, 70, 239],
-    [0.86, 251, 113, 133],
-    [1.0, 255, 244, 245]
+  // Archival Hydrodynamics: Prussian Indigo (-ω) & Cinnabar Vermilion (+ω) on warm drafting parchment
+  'archival-ink': buildLUT([
+    [0.0, 14, 38, 74],
+    [0.18, 36, 86, 138],
+    [0.38, 148, 178, 204],
+    [0.50, 243, 239, 230],
+    [0.62, 232, 172, 156],
+    [0.82, 188, 52, 38],
+    [1.0, 96, 16, 18]
   ]),
-  'cfd-rdbu': buildLUT([
-    [0.0, 24, 52, 130],
-    [0.20, 59, 130, 246],
-    [0.40, 186, 220, 252],
-    [0.50, 246, 248, 252],
-    [0.60, 254, 202, 202],
-    [0.80, 239, 68, 68],
-    [1.0, 136, 19, 55]
+  // Mineral Botanical: Amethyst Violet (-ω) vs Luminous Citrine (+ω) on deep plum-slate
+  'plum-citrine': buildLUT([
+    [0.0, 237, 233, 254],
+    [0.15, 147, 94, 246],
+    [0.33, 74, 34, 136],
+    [0.45, 20, 14, 34],
+    [0.50, 9, 9, 14],
+    [0.55, 24, 26, 12],
+    [0.70, 118, 148, 34],
+    [0.86, 196, 232, 74],
+    [1.0, 250, 254, 218]
   ]),
-  inferno: buildLUT([
-    [0.0, 4, 3, 16],
-    [0.18, 45, 11, 90],
-    [0.38, 114, 24, 110],
-    [0.58, 182, 54, 86],
-    [0.78, 241, 115, 28],
-    [0.92, 251, 192, 38],
-    [1.0, 252, 255, 168]
+  // Silver-Gelatin Wind-Tunnel Photography (Van Dyke inspired monochrome)
+  'silver-mercury': buildLUT([
+    [0.0, 244, 247, 250],
+    [0.20, 142, 158, 174],
+    [0.42, 34, 40, 48],
+    [0.50, 8, 10, 13],
+    [0.58, 42, 46, 52],
+    [0.80, 164, 176, 188],
+    [1.0, 252, 253, 255]
   ]),
-  viridis: buildLUT([
-    [0.0, 12, 7, 28],
-    [0.22, 68, 1, 84],
-    [0.44, 56, 88, 140],
-    [0.66, 31, 150, 139],
-    [0.86, 115, 208, 85],
-    [1.0, 253, 231, 37]
+  // Sequential palette for Velocity Speed |u|
+  copper: buildLUT([
+    [0.0, 8, 10, 12],
+    [0.22, 28, 46, 54],
+    [0.46, 46, 112, 104],
+    [0.70, 186, 132, 52],
+    [0.88, 238, 194, 96],
+    [1.0, 254, 248, 220]
   ])
 };
 
@@ -155,15 +160,15 @@ void main() {
   // Fluid color mapping
   vec3 fluidCol;
   if (uMode == 2) {
-    // Laser-sheet wind-tunnel smoke mode: razor-sharp bright neon filaments on pure dark background
+    // Laser-sheet wind-tunnel smoke mode: saffron-gold & malachite filaments
     float a = pow(clamp(dyeA * 1.18, 0.0, 1.0), 0.82);
     float b = pow(clamp(dyeB * 1.18, 0.0, 1.0), 0.82);
     float curlMag = abs(scalar - 0.5) * 2.0;
-    vec3 baseBg = vec3(0.016, 0.024, 0.044);
-    vec3 colA = vec3(1.00, 0.48, 0.16);
-    vec3 colB = vec3(0.10, 0.84, 1.00);
-    vec3 coreHighlight = vec3(1.0, 0.96, 0.88) * pow(max(a, b), 2.4) * 0.25;
-    fluidCol = baseBg + colA * a + colB * b + coreHighlight + vec3(0.06, 0.09, 0.14) * curlMag;
+    vec3 baseBg = vec3(0.024, 0.034, 0.036);
+    vec3 colA = vec3(0.94, 0.68, 0.18);
+    vec3 colB = vec3(0.11, 0.78, 0.56);
+    vec3 coreHighlight = vec3(1.0, 0.98, 0.90) * pow(max(a, b), 2.4) * 0.24;
+    fluidCol = baseBg + colA * a + colB * b + coreHighlight + vec3(0.05, 0.09, 0.08) * curlMag;
   } else {
     fluidCol = texture(uLut, vec2(scalar, 0.5)).rgb;
 
@@ -174,7 +179,7 @@ void main() {
       float grad = length(vec2(gx, gy));
       float relief = clamp((gx - gy) * 0.45 + grad * 0.28, -0.15, 0.25) * uSharpness;
       if (uIsLightBg == 0) {
-        fluidCol = clamp(fluidCol * (1.0 + relief * 0.85) + vec3(grad * 0.09 * uSharpness), 0.0, 1.0);
+        fluidCol = clamp(fluidCol * (1.0 + relief * 0.85) + vec3(grad * 0.08 * uSharpness), 0.0, 1.0);
       }
     }
 
@@ -184,25 +189,25 @@ void main() {
       float b = pow(clamp(dyeB, 0.0, 1.0), 1.15);
       if (uIsLightBg == 1) {
         float sInk = clamp((a + b) * 0.42, 0.0, 0.65);
-        fluidCol = mix(fluidCol, vec3(0.08, 0.12, 0.22), sInk * 0.48);
+        fluidCol = mix(fluidCol, vec3(0.10, 0.14, 0.18), sInk * 0.48);
       } else {
-        fluidCol += vec3(0.38, 0.24, 0.12) * a + vec3(0.08, 0.34, 0.44) * b;
+        fluidCol += vec3(0.36, 0.28, 0.10) * a + vec3(0.06, 0.32, 0.24) * b;
       }
     }
   }
 
-  // Vector-smooth anti-aliased solid obstacle contour (eliminates jagged stair-steps!)
+  // Vector-smooth anti-aliased solid obstacle contour
   float fw = max(fwidth(solidField), 0.04);
   float solidAlpha = smoothstep(0.48 - fw, 0.48 + fw, solidField);
   if (solidAlpha > 0.001) {
-    // Machined dark titanium interior with fine diagonal micro-grain
     vec2 px = gl_FragCoord.xy;
-    float grain = (mod(floor(px.x + px.y), 4.0) < 1.0) ? 0.025 : 0.0;
-    vec3 solidBody = vec3(0.115, 0.135, 0.175) + vec3(grain);
-    // Razor-sharp gleaming aerodynamic contour rim right along solidField ~ 0.48..0.72
+    float grain = (mod(floor(px.x + px.y), 4.0) < 1.0) ? 0.022 : 0.0;
+    vec3 solidBody = (uIsLightBg == 1)
+      ? vec3(0.16, 0.17, 0.19) + vec3(grain)
+      : vec3(0.11, 0.13, 0.13) + vec3(grain);
     float rim = smoothstep(0.45, 0.56, solidField) * (1.0 - smoothstep(0.60, 0.84, solidField));
-    vec3 rimCol = vec3(0.76, 0.85, 0.96);
-    vec3 solidCol = mix(solidBody, rimCol, rim * 0.92);
+    vec3 rimCol = (uIsLightBg == 1) ? vec3(0.05, 0.06, 0.08) : vec3(0.84, 0.88, 0.82);
+    vec3 solidCol = mix(solidBody, rimCol, rim * 0.90);
     fluidCol = mix(fluidCol, solidCol, solidAlpha);
   }
 
@@ -217,11 +222,13 @@ export class VortexRenderer {
 
     // Display settings
     this.fieldMode = 'curl'; // vortex-smoke | curl | smoke | speed | pressure
-    this.colormap = 'cyan-amber';
+    this.colormap = 'jade-ochre';
     this.contrast = 1.45;
     this.sharpness = 0.95;
     this.showParticles = false;
     this.showVectors = false;
+    this.showMesh = false;
+    this.showLoupe = true; // Highlights D2Q9 meshing & discrete calculus right on the canvas!
     this.smoothUpscale = true;
 
     this.nx = 0;
@@ -324,7 +331,7 @@ export class VortexRenderer {
   _uploadLUTIfNeeded(lutKey) {
     if (this.activeLutKey === lutKey) return;
     this.activeLutKey = lutKey;
-    const lut = COLORMAPS[lutKey] || COLORMAPS['cyan-amber'];
+    const lut = COLORMAPS[lutKey] || COLORMAPS['jade-ochre'];
     for (let i = 0; i < 256; i++) {
       this.lutRGBA[i * 4] = lut[i * 3];
       this.lutRGBA[i * 4 + 1] = lut[i * 3 + 1];
@@ -375,11 +382,17 @@ export class VortexRenderer {
     const sx = cw / nx;
     const sy = ch / ny;
 
+    if (this.showMesh) {
+      this._drawMeshOverlay(oCtx, solver, sx, sy);
+    }
     if (this.showVectors) {
       this._drawVectors(oCtx, solver, sx, sy);
     }
     if (this.showParticles) {
       this._drawParticles(oCtx, solver, sx, sy);
+    }
+    if (this.showLoupe && preview && preview.loupeCell) {
+      this._drawMeshLoupe(oCtx, solver, sx, sy, preview.loupeCell.x, preview.loupeCell.y);
     }
     if (preview) {
       this._drawPreview(oCtx, solver, sx, sy, preview);
@@ -472,7 +485,7 @@ export class VortexRenderer {
       }
     }
 
-    const lutKey = mode === 'speed' ? (this.colormap === 'viridis' ? 'viridis' : 'inferno') : this.colormap;
+    const lutKey = mode === 'speed' ? 'copper' : this.colormap;
     this._uploadLUTIfNeeded(lutKey);
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -493,7 +506,7 @@ export class VortexRenderer {
 
     gl.uniform2f(this.uGridSize, nx, ny);
     gl.uniform1i(this.uMode, modeId);
-    gl.uniform1i(this.uIsLightBg, this.colormap === 'cfd-rdbu' ? 1 : 0);
+    gl.uniform1i(this.uIsLightBg, this.colormap === 'archival-ink' ? 1 : 0);
     gl.uniform1f(this.uSharpness, this.sharpness);
     gl.uniform1i(this.uBicubic, this.smoothUpscale ? 1 : 0);
 
@@ -504,7 +517,7 @@ export class VortexRenderer {
     // Fallback if WebGL2 is unavailable
     const nx = solver.nx, ny = solver.ny;
     const data = this.imgData.data;
-    const lut = COLORMAPS[this.colormap] || COLORMAPS['cyan-amber'];
+    const lut = COLORMAPS[this.colormap] || COLORMAPS['jade-ochre'];
     const curlGain = 36.0 * this.contrast;
 
     for (let i = 0; i < nx * ny; i++) {
@@ -535,7 +548,7 @@ export class VortexRenderer {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineWidth = Math.max(1.0, Math.min(sx, sy) * 0.34);
-    ctx.strokeStyle = this.colormap === 'cfd-rdbu' && this.fieldMode !== 'smoke'
+    ctx.strokeStyle = this.colormap === 'archival-ink' && this.fieldMode !== 'smoke'
       ? 'rgba(15, 23, 42, 0.45)'
       : 'rgba(241, 248, 255, 0.58)';
 
@@ -561,7 +574,7 @@ export class VortexRenderer {
     const scale = (stride * Math.min(sx, sy)) / Math.max(0.06, Math.abs(solver.inletSpeed) * 1.4);
 
     ctx.save();
-    ctx.strokeStyle = this.colormap === 'cfd-rdbu' && this.fieldMode !== 'smoke'
+    ctx.strokeStyle = this.colormap === 'archival-ink' && this.fieldMode !== 'smoke'
       ? 'rgba(15, 23, 42, 0.55)'
       : 'rgba(255, 255, 255, 0.52)';
     ctx.lineWidth = 1.1;
@@ -591,6 +604,253 @@ export class VortexRenderer {
       }
     }
     ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * Renders the uniform Cartesian D2Q9 mesh grid + highlighted bounce-back boundary cells.
+   */
+  _drawMeshOverlay(ctx, solver, sx, sy) {
+    const nx = solver.nx;
+    const ny = solver.ny;
+    const cw = this.overlayCanvas.width;
+    const ch = this.overlayCanvas.height;
+    const isLight = this.colormap === 'archival-ink' && this.fieldMode !== 'smoke';
+
+    ctx.save();
+    // Minor lattice lines every 4 cells, major block lines every 16 cells
+    const minorStep = 4;
+    const majorStep = 16;
+
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = isLight ? 'rgba(30, 58, 95, 0.11)' : 'rgba(214, 252, 232, 0.09)';
+    ctx.beginPath();
+    for (let x = minorStep; x < nx; x += minorStep) {
+      if (x % majorStep === 0) continue;
+      const px = Math.round(x * sx) + 0.5;
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, ch);
+    }
+    for (let y = minorStep; y < ny; y += minorStep) {
+      if (y % majorStep === 0) continue;
+      const py = Math.round(y * sy) + 0.5;
+      ctx.moveTo(0, py);
+      ctx.lineTo(cw, py);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = isLight ? 'rgba(30, 58, 95, 0.24)' : 'rgba(238, 174, 48, 0.20)';
+    ctx.beginPath();
+    for (let x = majorStep; x < nx; x += majorStep) {
+      const px = Math.round(x * sx) + 0.5;
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, ch);
+    }
+    for (let y = majorStep; y < ny; y += majorStep) {
+      const py = Math.round(y * sy) + 0.5;
+      ctx.moveTo(0, py);
+      ctx.lineTo(cw, py);
+    }
+    ctx.stroke();
+
+    // Highlight exact fluid-solid bounce-back boundary links in saffron-gold
+    const solid = solver.solid;
+    ctx.strokeStyle = isLight ? 'rgba(188, 52, 38, 0.85)' : 'rgba(244, 196, 78, 0.85)';
+    ctx.lineWidth = Math.max(1.2, sx * 0.45);
+    ctx.beginPath();
+    for (let y = 1; y < ny - 1; y++) {
+      const row = y * nx;
+      for (let x = 1; x < nx - 1; x++) {
+        if (solid[row + x] !== CELL_SOLID) continue;
+        if (solid[row + x - 1] === CELL_FLUID) {
+          ctx.moveTo(x * sx, y * sy);
+          ctx.lineTo(x * sx, (y + 1) * sy);
+        }
+        if (solid[row + x + 1] === CELL_FLUID) {
+          ctx.moveTo((x + 1) * sx, y * sy);
+          ctx.lineTo((x + 1) * sx, (y + 1) * sy);
+        }
+        if (solid[row - nx + x] === CELL_FLUID) {
+          ctx.moveTo(x * sx, y * sy);
+          ctx.lineTo((x + 1) * sx, y * sy);
+        }
+        if (solid[row + nx + x] === CELL_FLUID) {
+          ctx.moveTo(x * sx, (y + 1) * sy);
+          ctx.lineTo((x + 1) * sx, (y + 1) * sy);
+        }
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * 10x Optical Lattice Microscope Loupe drawn directly on the simulation canvas:
+   * Reveals the exact discrete D2Q9 Cartesian mesh, stairstep bounce-back boundary links,
+   * local velocity arrows, and the 9 discrete population vectors at the inspected cell.
+   */
+  _drawMeshLoupe(ctx, solver, sx, sy, targetX, targetY) {
+    const cw = this.overlayCanvas.width;
+    const ch = this.overlayCanvas.height;
+    // Hide loupe if canvas is too tiny (e.g. compact mobile viewport) to avoid crowding the wake
+    if (cw < 520 || ch < 220) return;
+
+    const nx = solver.nx;
+    const ny = solver.ny;
+    const cx = Math.max(6, Math.min(nx - 7, targetX | 0));
+    const cy = Math.max(6, Math.min(ny - 7, targetY | 0));
+
+    const halfCells = 5; // 11 x 11 cell window
+    const gridCells = halfCells * 2 + 1;
+    const boxSize = Math.round(Math.min(ch * 0.44, cw * 0.21, 186));
+    const cellPx = boxSize / gridCells;
+    const margin = Math.round(Math.max(12, cw * 0.015));
+
+    // Anchor loupe in the upper-right corner (or upper-left if target is on the far right)
+    const targetScreenX = (cx + 0.5) * sx;
+    const targetScreenY = (cy + 0.5) * sy;
+    const placeLeft = targetScreenX > cw * 0.68 && targetScreenY < ch * 0.55;
+    const lx = placeLeft ? margin : cw - boxSize - margin;
+    const ly = margin;
+
+    ctx.save();
+
+    // 1. Target reticle box on the actual fluid field
+    const retW = gridCells * sx;
+    const retH = gridCells * sy;
+    const retX = (cx - halfCells) * sx;
+    const retY = (cy - halfCells) * sy;
+
+    ctx.strokeStyle = 'rgba(238, 174, 48, 0.92)';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(retX, retY, retW, retH);
+
+    // Subtle callout leader line connecting reticle to loupe frame
+    const anchorX = placeLeft ? lx + boxSize : lx;
+    const anchorY = ly + boxSize * 0.5;
+    const fromX = placeLeft ? retX : retX + retW;
+    const fromY = retY + retH * 0.5;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(238, 174, 48, 0.62)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(fromX, fromY);
+    ctx.lineTo(anchorX, anchorY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 2. Loupe frame backdrop & clipping
+    const headerH = 22;
+    ctx.fillStyle = 'rgba(8, 12, 13, 0.92)';
+    ctx.strokeStyle = 'rgba(238, 174, 48, 0.72)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(lx - 1, ly - 1, boxSize + 2, boxSize + headerH + 2, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Header label
+    ctx.fillStyle = '#e8dfc5';
+    ctx.font = `600 ${Math.max(10, Math.round(cw * 0.0095))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`D2Q9 MESH (${cx},${cy})`, lx + 7, ly + headerH * 0.5);
+
+    const gx0 = lx;
+    const gy0 = ly + headerH;
+    const lut = COLORMAPS[this.colormap] || COLORMAPS['jade-ochre'];
+    const cg = 36.0 * this.contrast * 1.45;
+    const velScale = cellPx * 4.2;
+
+    // 3. Draw magnified 11x11 discrete Cartesian cells
+    for (let dy = -halfCells; dy <= halfCells; dy++) {
+      const y = cy + dy;
+      const row = y * nx;
+      for (let dx = -halfCells; dx <= halfCells; dx++) {
+        const x = cx + dx;
+        const idx = row + x;
+        const px = gx0 + (dx + halfCells) * cellPx;
+        const py = gy0 + (dy + halfCells) * cellPx;
+
+        if (solver.solid[idx] === CELL_SOLID) {
+          ctx.fillStyle = '#252b2c';
+          ctx.fillRect(px, py, cellPx, cellPx);
+          // Subtle diagonal hatch inside solid voxel
+          ctx.strokeStyle = 'rgba(220, 232, 224, 0.16)';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(px + 2, py + cellPx - 2);
+          ctx.lineTo(px + cellPx - 2, py + 2);
+          ctx.stroke();
+        } else {
+          const val = solver.curl[idx] * cg;
+          const s = 0.5 + 0.5 * (val / (1.0 + Math.abs(val)));
+          const li = Math.max(0, Math.min(255, (s * 255) | 0));
+          ctx.fillStyle = `rgb(${lut[li * 3]},${lut[li * 3 + 1]},${lut[li * 3 + 2]})`;
+          ctx.fillRect(px, py, cellPx, cellPx);
+        }
+
+        // Crisp 1px Cartesian mesh line
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+        ctx.lineWidth = 0.7;
+        ctx.strokeRect(px, py, cellPx, cellPx);
+
+        // Local velocity vector arrow inside each fluid cell
+        if (solver.solid[idx] === CELL_FLUID) {
+          const vx = solver.ux[idx];
+          const vy = solver.uy[idx];
+          const mag = Math.hypot(vx, vy);
+          if (mag > 0.004) {
+            const len = Math.min(cellPx * 0.44, mag * velScale);
+            const mx = px + cellPx * 0.5;
+            const my = py + cellPx * 0.5;
+            const ex = mx + (vx / mag) * len;
+            const ey = my + (vy / mag) * len;
+            ctx.strokeStyle = this.colormap === 'archival-ink' ? 'rgba(14, 38, 74, 0.75)' : 'rgba(254, 252, 232, 0.78)';
+            ctx.lineWidth = 1.0;
+            ctx.beginPath();
+            ctx.moveTo(mx, my);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    // 4. Highlight exact halfway bounce-back wall segments inside the loupe in bright gold
+    ctx.strokeStyle = '#f5be49';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let dy = -halfCells; dy <= halfCells; dy++) {
+      const y = cy + dy;
+      const row = y * nx;
+      for (let dx = -halfCells; dx <= halfCells; dx++) {
+        const x = cx + dx;
+        if (solver.solid[row + x] !== CELL_SOLID) continue;
+        const px = gx0 + (dx + halfCells) * cellPx;
+        const py = gy0 + (dy + halfCells) * cellPx;
+        if (x > 0 && solver.solid[row + x - 1] === CELL_FLUID) {
+          ctx.moveTo(px, py); ctx.lineTo(px, py + cellPx);
+        }
+        if (x < nx - 1 && solver.solid[row + x + 1] === CELL_FLUID) {
+          ctx.moveTo(px + cellPx, py); ctx.lineTo(px + cellPx, py + cellPx);
+        }
+        if (y > 0 && solver.solid[row - nx + x] === CELL_FLUID) {
+          ctx.moveTo(px, py); ctx.lineTo(px + cellPx, py);
+        }
+        if (y < ny - 1 && solver.solid[row + nx + x] === CELL_FLUID) {
+          ctx.moveTo(px, py + cellPx); ctx.lineTo(px + cellPx, py + cellPx);
+        }
+      }
+    }
+    ctx.stroke();
+
+    // 5. Center inspected cell highlight square
+    const cpx = gx0 + halfCells * cellPx;
+    const cpy = gy0 + halfCells * cellPx;
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(cpx, cpy, cellPx, cellPx);
+
     ctx.restore();
   }
 
